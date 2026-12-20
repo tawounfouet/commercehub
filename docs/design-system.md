@@ -568,4 +568,3 @@ Dans le code, l'apparence du Payment Element se règle avec l'API Appearance de 
 | `borderRadius` | `radius-md` |
 
 La vitrine passe les valeurs du thème actif, claires ou sombres, et les remet à jour quand le thème change.
-
