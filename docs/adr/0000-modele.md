@@ -4,7 +4,7 @@
 - Date : AAAA-MM-JJ
 - Niveau : NX
 - Versions lues : Saleor vX.Y, Medusa vX.Y
-- Élément de travail : AB#
+- Issue : #
 
 ## Contexte
 Le problème à résoudre et les contraintes.

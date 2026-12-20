@@ -4,7 +4,7 @@
 - Date : 2026-12-19
 - Niveau : N0
 - Versions lues : Saleor vX.Y, Medusa vX.Y (à compléter)
-- Élément de travail : AB#
+- Issue : #6
 
 ## Contexte
 Chaque entité a besoin d'un identifiant stable, unique entre les modules (pas de clé étrangère entre schémas) et exposé dans l'API. Le choix est coûteux à changer une fois des données en base.

@@ -143,15 +143,17 @@ Règle reprise de LearnHub : **finir et tester en local avant de passer en recet
 
 ### 3.4 Dépôt et suivi du travail
 
-| Élément | Choix | État au 19 décembre 2026 |
+| Élément | Choix | État au 20 décembre 2026 |
 |---|---|---|
-| Dépôt | GitHub, [tawounfouet/commercehub](https://github.com/tawounfouet/commercehub), **public**, branche principale `main` | Créé, encore vide |
-| Suivi du travail | Azure Boards, relié au dépôt par l'application GitHub d'Azure Boards | Application installée sur le dépôt |
+| Dépôt | GitHub, [tawounfouet/commercehub](https://github.com/tawounfouet/commercehub), **public**, branche principale `main` | Documents de conception poussés le 19 décembre |
+| Suivi du travail | Issues et jalons du dépôt, regroupés dans un projet GitHub (GitHub Projects) | Jalon N0 et ses 12 issues créés le 20 décembre ; projet à créer |
 | CI | GitHub Actions | À écrire en N0 |
 
-**Organisation proposée dans Azure Boards**
-- Un epic par niveau (N0 à N9, N6b), une user story par primitive, des tâches pour le détail.
-- Chaque commit et chaque pull request cite son élément de travail avec `AB#<numéro>` : le lien apparaît des deux côtés, dans Azure Boards et sur GitHub.
+**Organisation dans GitHub** (choisie le 20 décembre 2026, à la place d'Azure Boards)
+- Un jalon par niveau (N0 à N9, N6b), une issue par primitive ou par ADR, des cases à cocher dans l'issue pour le détail.
+- Des labels par niveau (`N0`...) et par nature (`adr`, `infra`, `backend`, `vitrine`, `docs`).
+- Un projet GitHub regroupe les issues en tableau (À faire, En cours, Fait), alimenté automatiquement par les issues du dépôt.
+- Chaque pull request ferme son issue avec `Closes #<numéro>` ; les commits peuvent citer `#<numéro>`.
 - Une branche courte par élément de travail (`n0/panier-une-ligne`, par exemple), fusionnée dans `main` par pull request, même en travaillant seul : la CI tourne avant chaque fusion et l'historique garde le lien avec l'élément de travail.
 - `main` protégée : fusion seulement si la CI est verte.
 
