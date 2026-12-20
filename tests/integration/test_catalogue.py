@@ -78,7 +78,7 @@ def test_les_donnees_de_demonstration_ne_se_dupliquent_pas(base: Engine) -> None
 
 
 @pytest.mark.parametrize(
-    "colonne, valeur",
+    ("colonne", "valeur"),
     [
         ("price_amount", "-1"),
         ("status", "'vendu'"),
@@ -97,7 +97,7 @@ def test_la_base_refuse_un_produit_invalide(base: Engine, colonne: str, valeur: 
         "price_currency": "'EUR'",
     } | {colonne: valeur}
     sql = (
-        f"insert into catalog.product ({', '.join(valeurs)}) "  # noqa: S608 (valeurs du test)
+        f"insert into catalog.product ({', '.join(valeurs)}) "
         f"values ({', '.join(valeurs.values())})"
     )
 
