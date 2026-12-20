@@ -6,9 +6,16 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.14",
     "fastapi>=0.115",
+    "psycopg[binary]>=3.2",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.32",
 ]
+
+[project.scripts]
+commercehub = "commercehub.entrypoints.cli:main"
 
 [dependency-groups]
 dev = [
@@ -48,6 +55,9 @@ mypy_path = "src"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+    "integration: test qui a besoin de PostgreSQL (DATABASE_URL), ignoré sinon",
+]
 
 # --- Frontières des modules (docs/architecture.md, sections 8 et 9) ---------
 
