@@ -1,5 +1,7 @@
 # CommerceHub
 
+[![CI](https://github.com/tawounfouet/commercehub/actions/workflows/ci.yml/badge.svg)](https://github.com/tawounfouet/commercehub/actions/workflows/ci.yml)
+
 Moteur e-commerce headless reconstruit pas à pas, à la manière de [Saleor](https://github.com/saleor/saleor) et de [Medusa](https://github.com/medusajs/medusa). C'est un **projet d'apprentissage** : chaque primitive (catalogue, prix, panier, commande, paiement, stock, promotions, taxes, livraison, abonnements) est d'abord conçue seule, puis implémentée, testée, comparée aux deux références, et la décision est consignée dans un ADR.
 
 Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la méthode **WebTech Forge**.
@@ -40,7 +42,7 @@ uv run pre-commit install                 # vérifications avant chaque commit
 uv run uvicorn commercehub.entrypoints.api:app --reload   # API sur http://127.0.0.1:8000
 ```
 
-Vérifications (les mêmes qu'en CI) :
+Vérifications (les mêmes que la CI GitHub Actions, qui tourne sur chaque pull request et sur `main`) :
 
 ```bash
 uv run pytest              # tests
