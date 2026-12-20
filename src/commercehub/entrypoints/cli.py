@@ -3,6 +3,7 @@
 Exemples :
     uv run commercehub serve          # lance l'API en local, rechargement automatique
     uv run commercehub check-db       # vérifie la connexion à PostgreSQL
+    uv run commercehub seed-demo      # insère les données de démonstration (sans doublon)
 """
 
 import argparse
@@ -11,6 +12,7 @@ import sys
 import uvicorn
 from sqlalchemy import text
 
+from commercehub.modules.catalog.infrastructure.demo import seed_demo_catalog
 from commercehub.shared.config import get_settings
 from commercehub.shared.db import get_engine
 
@@ -41,6 +43,13 @@ def check_db() -> int:
     return 0
 
 
+def seed_demo() -> int:
+    with get_engine().begin() as connection:
+        inserted = seed_demo_catalog(connection)
+    print(f"Catalogue : {inserted} produit(s) de démonstration inséré(s)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="commercehub", description="Outils de CommerceHub")
     commandes = parser.add_subparsers(dest="commande", required=True)
@@ -49,10 +58,13 @@ def main(argv: list[str] | None = None) -> int:
         "--no-reload", action="store_true", help="Sans rechargement automatique du code"
     )
     commandes.add_parser("check-db", help="Vérifier la connexion à PostgreSQL")
+    commandes.add_parser("seed-demo", help="Insérer les données de démonstration")
 
     arguments = parser.parse_args(argv)
     if arguments.commande == "serve":
         return serve(reload=not arguments.no_reload)
+    if arguments.commande == "seed-demo":
+        return seed_demo()
     return check_db()
 
 
