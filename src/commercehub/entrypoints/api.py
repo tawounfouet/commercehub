@@ -28,3 +28,6 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+
+ERREUR_VOLONTAIRE: int = "pas un entier"  # branche jetable : vérifie que la CI échoue
