@@ -97,8 +97,7 @@ def test_la_base_refuse_un_produit_invalide(base: Engine, colonne: str, valeur: 
         "price_currency": "'EUR'",
     } | {colonne: valeur}
     sql = (
-        f"insert into catalog.product ({', '.join(valeurs)}) "
-        f"values ({', '.join(valeurs.values())})"
+        f"insert into catalog.product ({', '.join(valeurs)}) values ({', '.join(valeurs.values())})"
     )
 
     with pytest.raises(IntegrityError), base.begin() as connexion:
