@@ -56,6 +56,7 @@ uv sync
 uv run pre-commit install
 uv run alembic upgrade head
 uv run commercehub check-db     # affiche la version de PostgreSQL et les schémas
+uv run commercehub seed-demo    # produits de démonstration (fictifs, sans doublon)
 ```
 
 Lancer l'API, sur http://127.0.0.1:8000 (documentation interactive sur `/docs`) :
@@ -63,6 +64,8 @@ Lancer l'API, sur http://127.0.0.1:8000 (documentation interactive sur `/docs`) 
 ```bash
 uv run commercehub serve
 ```
+
+Le catalogue de démonstration est alors servi par `GET /store/v1/products` et `GET /store/v1/products/t-shirt-coton-bio`.
 
 Nouvelle migration : `uv run alembic revision -m "verbe et objet"`, puis l'écrire à la main. Une migration ne touche que le schéma d'un module, sans clé étrangère vers un autre schéma.
 

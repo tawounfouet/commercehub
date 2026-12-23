@@ -1046,7 +1046,7 @@ Toutes les erreurs REST suivent le format **Problem Details** (RFC 9457), type `
 | `VALIDATION_ERROR` | 422 | Corps ou paramètres invalides | (validation Pydantic) |
 | `UNAUTHENTICATED` | 401 | Jeton absent ou expiré | |
 | `FORBIDDEN` | 403 | Rôle ou permission insuffisants | |
-| `NOT_FOUND` | 404 | Ressource inconnue (ou invisible pour l'appelant) | `VariantNotFound`, `CartNotFound`, `OrderNotFound`, `PaymentNotFound`, `ReservationNotFound` |
+| `NOT_FOUND` | 404 | Ressource inconnue (ou invisible pour l'appelant) | `ProductNotFound`, `VariantNotFound`, `CartNotFound`, `OrderNotFound`, `PaymentNotFound`, `ReservationNotFound` |
 | `OUT_OF_STOCK` | 409 | Quantité demandée indisponible | `OutOfStock` |
 | `INVALID_TRANSITION` | 409 | Changement de statut interdit par la machine à états | `InvalidTransition` |
 | `CART_NOT_ACTIVE` | 409 | Panier déjà validé ou expiré | `CartNotActive` |
