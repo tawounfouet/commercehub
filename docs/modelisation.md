@@ -14,7 +14,7 @@ Le modèle est présenté à trois niveaux de détail, du plus simple au plus co
 2. **L'ERD simplifié** : les 14 entités centrales avec leurs clés et leurs cardinalités.
 3. **L'ERD complet** : les 41 tables avec tous leurs champs typés. C'est la référence pour écrire les migrations.
 
-La section 5 explique comment le modèle couvre les trois types de produits (physiques, numériques, services) et les abonnements. Viennent ensuite le dictionnaire des entités, les cycles de vie, les contraintes et les choix encore ouverts. La section 11 propose les tables et les colonnes qui prépareront une liaison avec un logiciel comptable ; elles ne sont pas comptées dans les 41 tables. La section 12 ajoute ce que demandent les moyens de paiement retenus (carte, Apple Pay, Google Pay, PayPal, virement pour les prestations) : des colonnes sur PAYMENT et CUSTOMER, et la table SLOT_HOLD.
+La section 5 explique comment le modèle couvre les trois types de produits (physiques, numériques, services) et les abonnements. Viennent ensuite le dictionnaire des entités, les cycles de vie, les contraintes et les choix encore ouverts. La section 11 propose les tables et les colonnes qui prépareront une liaison avec un logiciel comptable ; elles ne sont pas comptées dans les 41 tables. La section 12 ajoute ce que demandent les moyens de paiement retenus (carte, Apple Pay, Google Pay, PayPal, virement pour les prestations) : des colonnes sur PAYMENT et CUSTOMER, et la table SLOT_HOLD. La section 13 décrit deux tables techniques arrivées avec le paiement de N0, pour l'idempotence de la validation du panier et le journal des webhooks Stripe ; elles ne sont pas non plus comptées dans les 41 tables.
 
 **Règle de vérité** : en cas d'écart entre ce document et le Whiteboard, **c'est ce document qui fait foi**, et le Whiteboard est mis à jour. Tout ADR qui modifie le modèle met ce document à jour dans le même commit.
 
@@ -32,6 +32,7 @@ La section 5 explique comment le modèle couvre les trois types de produits (phy
 10. [Faire évoluer le modèle](#10-faire-évoluer-le-modèle)
 11. [Préparation comptable](#11-préparation-comptable)
 12. [Moyens de paiement](#12-moyens-de-paiement)
+13. [Tables techniques de N0](#13-tables-techniques-de-n0)
 
 ---
 
@@ -129,8 +130,8 @@ Le tableau ci-dessous détaille les champs clés et les relations de chaque enti
 | | Reservation | quantité, expiration | n:1 vers StockLevel ; réf. vers Cart ou Order |
 | customer + cart | Customer | e-mail, compte (invité possible) | |
 | | Address | adresse postale | n:1 vers Customer |
-| | Cart | statut, devise | n:1 vers Customer |
-| | CartLine | quantité, prix figé | n:1 vers Cart ; réf. vers ProductVariant |
+| | Cart | statut, devise, commande créée à la validation | n:1 vers Customer ; réf. vers Order |
+| | CartLine | quantité, prix figé, titre copié, ordre d'ajout | n:1 vers Cart ; réf. vers ProductVariant |
 | order | Order | statut (machine à états), totaux dont la TVA, pays retenu pour la TVA et ses preuves | réf. vers Cart (1:1) et Customer |
 | | OrderLine | quantité, prix unitaire, copie du produit et du mode de livraison | n:1 vers Order ; réf. vers ProductVariant |
 | | Adjustment | remise ou taxe (montant figé par ligne) | n:1 vers OrderLine ; réf. vers Promotion |
@@ -491,12 +492,15 @@ erDiagram
         string status "active, completed, abandoned"
         string currency
         timestamptz expires_at
+        uuid order_id "réf. order, nullable : commande créée à la validation"
     }
     CART_LINE {
         uuid id PK
         uuid cart_id FK
         uuid variant_id "réf. catalog"
         uuid selling_plan_id "réf. subscription, nullable"
+        string product_title "copie à l'ajout, affichée dans le panier"
+        int position "ordre d'ajout"
         int quantity
         bigint unit_amount "prix figé"
     }
@@ -525,6 +529,7 @@ erDiagram
         string sku "copie"
         string delivery_method "copie au moment de l'achat"
         uuid selling_plan_id "réf. subscription, nullable"
+        int position "ordre des lignes, celui du panier"
         int quantity
         bigint unit_amount
     }
@@ -1356,3 +1361,43 @@ La commande reste `pending_payment` tant que le paiement est `awaiting_transfer`
 - **Jours ouvrés** : calendrier des jours fériés français codé dans CommerceHub, ou simple règle du lundi au vendredi au départ (proposé). **Décidé le 19 décembre 2026** : du lundi au vendredi, sans calendrier des jours fériés au départ.
 - **Délais paramétrables** : les 5 jours avant le créneau et les 3 jours ouvrés d'attente, fixes au départ ou réglables par offre de prestation. **Décidé le 19 décembre 2026** : fixes au départ.
 - **Excédent** : remboursement automatique, ou décision manuelle du marchand (proposé au départ). **Décidé le 19 décembre 2026** : décision manuelle du marchand.
+
+---
+
+## 13. Tables techniques de N0
+
+Ajoutées avec le paiement Stripe de N0 (issue #9). Elles ne portent pas de donnée métier : elles rendent sûrs deux échanges qui peuvent arriver plusieurs fois, la validation du panier et les webhooks de Stripe. Comme l'outbox (section 4.2), elles ne sont pas comptées dans les 41 tables.
+
+### 13.1 Les tables
+
+```mermaid
+erDiagram
+    CHECKOUT_REQUEST {
+        string idempotency_key PK "en-tête Idempotency-Key, 255 caractères au plus"
+        uuid cart_id "réf. cart"
+        uuid order_id "réf. order, nullable jusqu'à la création"
+        timestamptz created_at
+    }
+    PROCESSED_WEBHOOK {
+        string event_id PK "identifiant de l'événement Stripe, evt_..."
+        string type "ex. payment_intent.succeeded"
+        timestamptz received_at
+    }
+```
+
+| Table | Module | Rôle | Niveau |
+|---|---|---|---|
+| CHECKOUT_REQUEST | order | Une ligne par clé d'idempotence de `POST /store/v1/carts/{id}/complete` (interfaces.md, section 2.3) : la même clé rejoue la commande déjà créée | N0 |
+| PROCESSED_WEBHOOK | payment | Un webhook Stripe déjà traité, pour ignorer les livraisons en double (interfaces.md, section 7.1) | N0 |
+
+### 13.2 Règles de gestion et invariants
+
+| Règle | Où elle est vérifiée |
+|---|---|
+| La clé d'idempotence est réservée avant toute autre écriture ; une requête simultanée avec la même clé attend la fin de la première, puis rejoue sa commande | clé primaire et `INSERT ... ON CONFLICT DO NOTHING` |
+| La même clé pour un autre panier est refusée (`IDEMPOTENCY_KEY_REUSED`) | module order |
+| La clé, la commande, le panier validé et le paiement `pending` sont écrits dans la même transaction | Unit of Work |
+| Un webhook est noté dans la transaction qui le traite : rejoué, même en même temps, il ne change plus rien | clé primaire et `INSERT ... ON CONFLICT DO NOTHING` |
+| Le `client_secret` de Stripe n'est jamais stocké : un rejeu le relit chez Stripe | module payment |
+
+Les clés d'idempotence devront être purgées après 24 heures (interfaces.md, section 2.3) ; ce n'est pas encore fait en N0.

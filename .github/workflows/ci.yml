@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:  # lancement manuel, sur n'importe quelle branche
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  qualite:
+    name: Lint, formatage, typage, frontières
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Installer les dépendances
+        run: uv sync --locked
+      - name: ruff (lint)
+        run: uv run ruff check --output-format=github .
+      - name: ruff (formatage)
+        run: uv run ruff format --check .
+      - name: mypy (strict)
+        run: uv run mypy
+      - name: import-linter (frontières des modules)
+        run: uv run lint-imports
+
+  tests:
+    name: Tests (PostgreSQL 18)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: commercehub
+          POSTGRES_PASSWORD: commercehub
+          POSTGRES_DB: commercehub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U commercehub"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Base jetable du job : ces identifiants ne protègent rien.
+      DATABASE_URL: postgresql+psycopg://commercehub:commercehub@localhost:5432/commercehub
+      PGPASSWORD: commercehub
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Installer les dépendances
+        run: uv sync --locked
+      - name: Vérifier la version de PostgreSQL
+        run: |
+          version=$(psql -h localhost -U commercehub -d commercehub -tAc "show server_version_num")
+          echo "PostgreSQL $version"
+          test "$version" -ge 180000
+      - name: Migrations sur une base vide
+        # Alembic arrive avec l'issue #3 : l'étape s'active dès que alembic.ini existe.
+        if: hashFiles('alembic.ini') != ''
+        run: uv run alembic upgrade head
+      - name: pytest
+        run: uv run pytest

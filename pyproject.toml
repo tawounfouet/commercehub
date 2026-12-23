@@ -1,0 +1,123 @@
+[project]
+name = "commercehub"
+version = "0.0.1"
+description = "Moteur e-commerce headless reconstruit pas à pas, projet d'apprentissage"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.14",
+    "fastapi>=0.115",
+    "psycopg[binary]>=3.2",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0",
+    "stripe>=17.2.0",
+    "uvicorn[standard]>=0.32",
+]
+
+[project.scripts]
+commercehub = "commercehub.entrypoints.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "hypothesis>=6.120",
+    "import-linter>=2.1",
+    "mypy>=1.13",
+    "pre-commit>=4.0",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/commercehub"]
+
+# --- Qualité du code -------------------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = ["src", "tests"]
+# Les blocs de code des documents sont des extraits, pas du code à formater.
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF", "PT", "C4"]
+# Les exceptions de domaine se nomment comme dans docs/interfaces.md : CurrencyMismatch,
+# PaymentMethodNotAvailable... sans suffixe Error.
+ignore = ["N818"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+files = ["src", "tests"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+addopts = "-ra --strict-markers --doctest-modules"
+markers = [
+    "integration: test qui a besoin de PostgreSQL (DATABASE_URL), ignoré sinon",
+]
+
+# --- Frontières des modules (docs/architecture.md, sections 8 et 9) ---------
+
+[tool.importlinter]
+root_package = "commercehub"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+id = "couches-globales"
+name = "Les points d'entrée dépendent des modules, qui dépendent de shared ; jamais l'inverse"
+type = "layers"
+layers = [
+    "commercehub.entrypoints",
+    "commercehub.modules",
+    "commercehub.shared",
+]
+
+[[tool.importlinter.contracts]]
+id = "modules-independants"
+name = "Un module n'importe un autre module que par son public.py"
+type = "independence"
+modules = [
+    "commercehub.modules.catalog",
+    "commercehub.modules.pricing",
+    "commercehub.modules.cart",
+    "commercehub.modules.order",
+    "commercehub.modules.payment",
+    "commercehub.modules.notification",
+]
+# Autorisé : importer le public.py d'un autre module.
+ignored_imports = [
+    "commercehub.modules.catalog.** -> commercehub.modules.*.public",
+    "commercehub.modules.pricing.** -> commercehub.modules.*.public",
+    "commercehub.modules.cart.** -> commercehub.modules.*.public",
+    "commercehub.modules.order.** -> commercehub.modules.*.public",
+    "commercehub.modules.payment.** -> commercehub.modules.*.public",
+    "commercehub.modules.notification.** -> commercehub.modules.*.public",
+]
+# Ces exceptions ne servent pas encore toutes : ne pas le signaler comme une erreur.
+unmatched_ignored_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "couches-dans-un-module"
+name = "Dans un module : api et infrastructure dépendent de application, qui dépend de domain"
+type = "layers"
+containers = [
+    "commercehub.modules.catalog",
+    "commercehub.modules.pricing",
+    "commercehub.modules.cart",
+    "commercehub.modules.order",
+    "commercehub.modules.payment",
+    "commercehub.modules.notification",
+]
+layers = [
+    "api | infrastructure",
+    "application",
+    "domain",
+]

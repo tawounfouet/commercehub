@@ -1,5 +1,7 @@
 # CommerceHub
 
+[![CI](https://github.com/tawounfouet/commercehub/actions/workflows/ci.yml/badge.svg)](https://github.com/tawounfouet/commercehub/actions/workflows/ci.yml)
+
 Moteur e-commerce headless reconstruit pas à pas, à la manière de [Saleor](https://github.com/saleor/saleor) et de [Medusa](https://github.com/medusajs/medusa). C'est un **projet d'apprentissage** : chaque primitive (catalogue, prix, panier, commande, paiement, stock, promotions, taxes, livraison, abonnements) est d'abord conçue seule, puis implémentée, testée, comparée aux deux références, et la décision est consignée dans un ADR.
 
 Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la méthode **WebTech Forge**.
@@ -9,7 +11,7 @@ Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la
 | Étape | État |
 |---|---|
 | Conception (feuille de route, architecture, modèle, contrats, écrans, design system) | Terminée le 19 décembre 2026 |
-| N0 - Squelette : un produit, un panier, un paiement Stripe en test, un e-mail | À démarrer |
+| N0 - Squelette : un produit, un panier, un paiement Stripe en test, un e-mail | En cours ([jalon N0](https://github.com/tawounfouet/commercehub/milestone/1)) |
 
 ## Ce que CommerceHub saura vendre
 
@@ -29,6 +31,97 @@ Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la
 | E-mails, fichiers | Resend, Cloudflare R2 |
 | Vitrine et back-office | Next.js et Tailwind, design system CommerceHub (WCAG 2.2 AA) |
 | Hébergement | VPS Hetzner |
+
+## Démarrer en local
+
+Prérequis :
+- [uv](https://docs.astral.sh/uv/), qui installe Python 3.14 si besoin ;
+- PostgreSQL 18 installé sur la machine, hors Docker (feuille de route, section 3.2) :
+  - macOS : `brew install postgresql@18`, puis `brew services start postgresql@18` ;
+  - Ubuntu ou Debian : paquet `postgresql-18` du dépôt officiel [apt.postgresql.org](https://wiki.postgresql.org/wiki/Apt) ;
+  - Windows : l'installeur de [postgresql.org](https://www.postgresql.org/download/windows/).
+
+Première installation :
+
+```bash
+# 1. Base et utilisateur de développement
+psql -U postgres -c "create role commercehub login password 'commercehub'"
+psql -U postgres -c "create database commercehub owner commercehub"
+
+# 2. Configuration locale (jamais commitée)
+cp .env.example .env
+
+# 3. Dépendances, vérifications avant commit, schémas des modules
+uv sync
+uv run pre-commit install
+uv run alembic upgrade head
+uv run commercehub check-db     # affiche la version de PostgreSQL et les schémas
+uv run commercehub seed-demo    # produits de démonstration (fictifs, sans doublon)
+```
+
+Lancer l'API, sur http://127.0.0.1:8000 (documentation interactive sur `/docs`) :
+
+```bash
+uv run commercehub serve
+```
+
+Le catalogue de démonstration est alors servi par `GET /store/v1/products` et `GET /store/v1/products/t-shirt-coton-bio`.
+
+### Paiement Stripe en mode test
+
+Il faut un compte Stripe et la [CLI Stripe](https://docs.stripe.com/stripe-cli). Les clés de test (`sk_test_...`) sont dans le tableau de bord, en mode test. L'application refuse de démarrer avec une clé live hors production.
+
+1. Dans `.env`, renseigner `STRIPE_SECRET_KEY` avec la clé `sk_test_...`.
+2. Rediriger les webhooks de Stripe vers l'API locale. La commande affiche le secret de signature `whsec_...`, à mettre dans `STRIPE_WEBHOOK_SECRET`, puis relancer l'API :
+
+   ```bash
+   stripe listen --forward-to localhost:8000/webhooks/stripe
+   ```
+
+3. Créer un panier, y ajouter le t-shirt, puis valider le panier (la clé d'idempotence est obligatoire) :
+
+   ```bash
+   curl -s -X POST localhost:8000/store/v1/carts/<cart_id>/complete -H "Idempotency-Key: $(uuidgen)"
+   ```
+
+   La commande est `pending_payment` et la réponse contient le `client_secret`.
+4. Confirmer le paiement avec une carte de test, sans vitrine (elle arrive avec l'issue #11). Prendre l'identifiant `pi_...` en tête du `client_secret` :
+
+   ```bash
+   stripe payment_intents confirm pi_... --payment-method pm_card_visa
+   ```
+
+5. `stripe listen` relaie `payment_intent.succeeded` : la commande passe à `paid`. Rejouer l'événement (`stripe events resend evt_...`) ne change plus rien.
+
+La commande ne devient `paid` que par ce webhook signé, jamais sur la réponse du navigateur.
+
+Nouvelle migration : `uv run alembic revision -m "verbe et objet"`, puis l'écrire à la main. Une migration ne touche que le schéma d'un module, sans clé étrangère vers un autre schéma.
+
+Vérifications (les mêmes que la CI GitHub Actions, qui tourne sur chaque pull request et sur `main`) :
+
+```bash
+uv run pytest              # tests (ceux d'intégration ont besoin de DATABASE_URL)
+uv run ruff check .        # lint
+uv run ruff format .       # formatage
+uv run mypy                # typage strict
+uv run lint-imports        # frontières des modules
+```
+
+## Organisation du code
+
+```
+src/commercehub/
+  entrypoints/    application FastAPI, ligne de commande (plus tard, worker d'outbox)
+  modules/        un dossier par module : domain/, application/, infrastructure/, api/, public.py
+  shared/         primitives partagées : configuration, accès à la base, puis Money, identifiants, outbox...
+migrations/       Alembic : une histoire unique, un schéma PostgreSQL par module
+```
+
+Trois règles, vérifiées par import-linter (voir [architecture, sections 8 et 9](docs/architecture.md)) :
+
+1. `entrypoints` dépend de `modules`, qui dépend de `shared` ; jamais l'inverse.
+2. Un module n'importe un autre module que par son `public.py`.
+3. Dans un module, `api` et `infrastructure` dépendent de `application`, qui dépend de `domain`.
 
 ## Documentation
 
