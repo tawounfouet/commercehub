@@ -156,6 +156,7 @@ flowchart LR
 - Même clé et même corps : la réponse initiale est rejouée, sans nouvel effet.
 - Même clé et corps différent : erreur `409 IDEMPOTENCY_KEY_REUSED`.
 - Les clés sont conservées 24 heures.
+- Les clés de la complétion du panier sont notées dans la table CHECKOUT_REQUEST du module order (modelisation.md, section 13).
 
 ### 2.4 Concurrence optimiste (API admin)
 
@@ -709,6 +710,7 @@ Chaque module déclare ses exceptions dans son `public.py`. La couche API les tr
 | payment | `PaymentNotFound` | Paiement inconnu | `NOT_FOUND` | 404 |
 | payment | `RefundExceedsCaptured` | Remboursement supérieur au montant capturé | `REFUND_EXCEEDS_CAPTURED` | 409 |
 | payment | `PaymentProviderUnavailable` | Stripe injoignable | `PAYMENT_PROVIDER_UNAVAILABLE` | 503 |
+| payment | `InvalidWebhookSignature` | Webhook entrant à la signature absente ou fausse | `INVALID_SIGNATURE` | 400 |
 | fulfillment | `FulfillmentExceedsOrdered` | Quantité expédiée supérieure à la quantité commandée | `FULFILLMENT_EXCEEDS_ORDERED` | 409 |
 | fulfillment | `ReturnExceedsShipped` | Quantité retournée supérieure à la quantité expédiée | `RETURN_EXCEEDS_SHIPPED` | 409 |
 | notification | aucune | Les échecs d'envoi sont rejoués par le worker, sans remonter à l'appelant | | |
@@ -990,7 +992,8 @@ Stripe --POST /webhooks/stripe--> 1. vérifier la signature (en-tête Stripe-Sig
                                   4. répondre 2xx vite ; le travail lourd passe par l'outbox
 ```
 
-- Une signature invalide renvoie `400` et rien n'est traité.
+- Une signature invalide renvoie `400` (`INVALID_SIGNATURE`) et rien n'est traité.
+- Les événements traités sont notés dans la table PROCESSED_WEBHOOK du module payment (modelisation.md, section 13).
 - Un événement déjà traité renvoie `200` sans effet.
 - Un événement non géré renvoie `200` et est ignoré, pour que Stripe ne le renvoie pas indéfiniment.
 - La version d'API Stripe est figée dans la configuration du compte et dans le code.
@@ -1045,6 +1048,7 @@ Toutes les erreurs REST suivent le format **Problem Details** (RFC 9457), type `
 | Code | HTTP | Cas | Exception de domaine |
 |---|---|---|---|
 | `VALIDATION_ERROR` | 422 | Corps ou paramètres invalides | (validation Pydantic) |
+| `INVALID_SIGNATURE` | 400 | Webhook entrant dont la signature Stripe est absente ou fausse : rien n'est traité | `InvalidWebhookSignature` |
 | `UNAUTHENTICATED` | 401 | Jeton absent ou expiré | |
 | `FORBIDDEN` | 403 | Rôle ou permission insuffisants | |
 | `NOT_FOUND` | 404 | Ressource inconnue (ou invisible pour l'appelant) | `ProductNotFound`, `VariantNotFound`, `CartNotFound`, `OrderNotFound`, `PaymentNotFound`, `ReservationNotFound` |
@@ -1054,7 +1058,7 @@ Toutes les erreurs REST suivent le format **Problem Details** (RFC 9457), type `
 | `CART_EMPTY` | 409 | Validation d'un panier sans ligne | `CartEmpty` |
 | `PROMOTION_NOT_APPLICABLE` | 409 | Code promo inconnu, expiré ou non cumulable | `PromotionNotApplicable` |
 | `REFUND_EXCEEDS_CAPTURED` | 409 | Remboursement supérieur au montant capturé | `RefundExceedsCaptured` |
-| `IDEMPOTENCY_KEY_REUSED` | 409 | Même clé, corps différent | |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | Même clé, corps différent | `IdempotencyKeyReused` |
 | `VARIANT_NOT_SELLABLE` | 409 | Variante non publiée ou absente du canal | `VariantNotSellable` |
 | `PRICE_NOT_FOUND` | 409 | Aucun prix défini pour la variante, la devise et le canal | `PriceNotFound` |
 | `RESERVATION_EXPIRED` | 409 | Réservation de stock expirée avant validation | `ReservationExpired` |
