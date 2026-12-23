@@ -34,18 +34,42 @@ Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la
 
 ## Démarrer en local
 
-Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python 3.14 si besoin).
+Prérequis :
+- [uv](https://docs.astral.sh/uv/), qui installe Python 3.14 si besoin ;
+- PostgreSQL 18 installé sur la machine, hors Docker (feuille de route, section 3.2) :
+  - macOS : `brew install postgresql@18`, puis `brew services start postgresql@18` ;
+  - Ubuntu ou Debian : paquet `postgresql-18` du dépôt officiel [apt.postgresql.org](https://wiki.postgresql.org/wiki/Apt) ;
+  - Windows : l'installeur de [postgresql.org](https://www.postgresql.org/download/windows/).
+
+Première installation :
 
 ```bash
-uv sync                                   # dépendances et environnement virtuel
-uv run pre-commit install                 # vérifications avant chaque commit
-uv run uvicorn commercehub.entrypoints.api:app --reload   # API sur http://127.0.0.1:8000
+# 1. Base et utilisateur de développement
+psql -U postgres -c "create role commercehub login password 'commercehub'"
+psql -U postgres -c "create database commercehub owner commercehub"
+
+# 2. Configuration locale (jamais commitée)
+cp .env.example .env
+
+# 3. Dépendances, vérifications avant commit, schémas des modules
+uv sync
+uv run pre-commit install
+uv run alembic upgrade head
+uv run commercehub check-db     # affiche la version de PostgreSQL et les schémas
 ```
+
+Lancer l'API, sur http://127.0.0.1:8000 (documentation interactive sur `/docs`) :
+
+```bash
+uv run commercehub serve
+```
+
+Nouvelle migration : `uv run alembic revision -m "verbe et objet"`, puis l'écrire à la main. Une migration ne touche que le schéma d'un module, sans clé étrangère vers un autre schéma.
 
 Vérifications (les mêmes que la CI GitHub Actions, qui tourne sur chaque pull request et sur `main`) :
 
 ```bash
-uv run pytest              # tests
+uv run pytest              # tests (ceux d'intégration ont besoin de DATABASE_URL)
 uv run ruff check .        # lint
 uv run ruff format .       # formatage
 uv run mypy                # typage strict
@@ -56,9 +80,10 @@ uv run lint-imports        # frontières des modules
 
 ```
 src/commercehub/
-  entrypoints/    application FastAPI (et, plus tard, worker d'outbox et CLI)
+  entrypoints/    application FastAPI, ligne de commande (plus tard, worker d'outbox)
   modules/        un dossier par module : domain/, application/, infrastructure/, api/, public.py
-  shared/         primitives partagées : Money, identifiants, outbox...
+  shared/         primitives partagées : configuration, accès à la base, puis Money, identifiants, outbox...
+migrations/       Alembic : une histoire unique, un schéma PostgreSQL par module
 ```
 
 Trois règles, vérifiées par import-linter (voir [architecture, sections 8 et 9](docs/architecture.md)) :
