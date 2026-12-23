@@ -129,8 +129,8 @@ Le tableau ci-dessous détaille les champs clés et les relations de chaque enti
 | | Reservation | quantité, expiration | n:1 vers StockLevel ; réf. vers Cart ou Order |
 | customer + cart | Customer | e-mail, compte (invité possible) | |
 | | Address | adresse postale | n:1 vers Customer |
-| | Cart | statut, devise | n:1 vers Customer |
-| | CartLine | quantité, prix figé | n:1 vers Cart ; réf. vers ProductVariant |
+| | Cart | statut, devise, commande créée à la validation | n:1 vers Customer ; réf. vers Order |
+| | CartLine | quantité, prix figé, titre copié, ordre d'ajout | n:1 vers Cart ; réf. vers ProductVariant |
 | order | Order | statut (machine à états), totaux dont la TVA, pays retenu pour la TVA et ses preuves | réf. vers Cart (1:1) et Customer |
 | | OrderLine | quantité, prix unitaire, copie du produit et du mode de livraison | n:1 vers Order ; réf. vers ProductVariant |
 | | Adjustment | remise ou taxe (montant figé par ligne) | n:1 vers OrderLine ; réf. vers Promotion |
@@ -491,12 +491,15 @@ erDiagram
         string status "active, completed, abandoned"
         string currency
         timestamptz expires_at
+        uuid order_id "réf. order, nullable : commande créée à la validation"
     }
     CART_LINE {
         uuid id PK
         uuid cart_id FK
         uuid variant_id "réf. catalog"
         uuid selling_plan_id "réf. subscription, nullable"
+        string product_title "copie à l'ajout, affichée dans le panier"
+        int position "ordre d'ajout"
         int quantity
         bigint unit_amount "prix figé"
     }
@@ -525,6 +528,7 @@ erDiagram
         string sku "copie"
         string delivery_method "copie au moment de l'achat"
         uuid selling_plan_id "réf. subscription, nullable"
+        int position "ordre des lignes, celui du panier"
         int quantity
         bigint unit_amount
     }
