@@ -130,9 +130,9 @@ Le tableau ci-dessous détaille les champs clés et les relations de chaque enti
 | | Reservation | quantité, expiration | n:1 vers StockLevel ; réf. vers Cart ou Order |
 | customer + cart | Customer | e-mail, compte (invité possible) | |
 | | Address | adresse postale | n:1 vers Customer |
-| | Cart | statut, devise, commande créée à la validation | n:1 vers Customer ; réf. vers Order |
+| | Cart | statut, devise, e-mail, commande créée à la validation | n:1 vers Customer ; réf. vers Order |
 | | CartLine | quantité, prix figé, titre copié, ordre d'ajout | n:1 vers Cart ; réf. vers ProductVariant |
-| order | Order | statut (machine à états), totaux dont la TVA, pays retenu pour la TVA et ses preuves | réf. vers Cart (1:1) et Customer |
+| order | Order | statut (machine à états), totaux dont la TVA, pays retenu pour la TVA et ses preuves, e-mail copié du panier | réf. vers Cart (1:1) et Customer |
 | | OrderLine | quantité, prix unitaire, copie du produit et du mode de livraison | n:1 vers Order ; réf. vers ProductVariant |
 | | Adjustment | remise ou taxe (montant figé par ligne) | n:1 vers OrderLine ; réf. vers Promotion |
 | | OrderConsent | type d'accord, version du texte, date, confirmation envoyée | n:1 vers Order ; réf. vers LegalText (shared) |
@@ -493,6 +493,7 @@ erDiagram
         string currency
         timestamptz expires_at
         uuid order_id "réf. order, nullable : commande créée à la validation"
+        string email "nullable : destinataire de la confirmation, exigé à la validation"
     }
     CART_LINE {
         uuid id PK
@@ -520,6 +521,7 @@ erDiagram
         bigint shipping_total
         bigint total
         timestamptz placed_at
+        string email "copie de l'e-mail du panier, destinataire de la confirmation"
     }
     ORDER_LINE {
         uuid id PK

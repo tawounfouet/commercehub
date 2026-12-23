@@ -202,9 +202,9 @@ Utilisée par la vitrine. Tout ce qui est en lecture est accessible sans compte 
 | POST | `/store/v1/carts/{cart_id}/lines` | Ajouter une variante | N0 |
 | PATCH | `/store/v1/carts/{cart_id}/lines/{line_id}` | Changer une quantité | N2 |
 | DELETE | `/store/v1/carts/{cart_id}/lines/{line_id}` | Retirer une ligne | N2 |
-| PATCH | `/store/v1/carts/{cart_id}` | E-mail, adresses de livraison et de facturation | N2 |
+| PATCH | `/store/v1/carts/{cart_id}` | E-mail (N0), adresses de livraison et de facturation (N2) | N0, N2 |
 | POST | `/store/v1/carts/{cart_id}/promotions` | Appliquer un code promo | N5 |
-| POST | `/store/v1/carts/{cart_id}/complete` | Valider le panier : crée la commande et l'intention de paiement (idempotent) | N0 |
+| POST | `/store/v1/carts/{cart_id}/complete` | Valider le panier : crée la commande et l'intention de paiement (idempotent ; sans e-mail sur le panier, `422 VALIDATION_ERROR` sur le champ `email`) | N0 |
 | GET | `/store/v1/orders/{order_id}` | Suivi d'une commande (client connecté ou lien signé) | N2 |
 | POST | `/store/v1/customers` | Créer un compte client | N2 |
 | POST | `/store/v1/auth/token` | Se connecter, obtenir un jeton | N2 |
