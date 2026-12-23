@@ -11,7 +11,7 @@ Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la
 | Étape | État |
 |---|---|
 | Conception (feuille de route, architecture, modèle, contrats, écrans, design system) | Terminée le 19 décembre 2026 |
-| N0 - Squelette : un produit, un panier, un paiement Stripe en test, un e-mail | En cours ([jalon N0](https://github.com/tawounfouet/commercehub/milestone/1)) |
+| N0 - Squelette : un produit, un panier, un paiement Stripe en test, un e-mail | Code livré le 23 décembre 2026 ; reste la démo d'achat réel et la protection de `main` ([jalon N0](https://github.com/tawounfouet/commercehub/milestone/1), [journal](docs/niveaux/N0.md)) |
 
 ## Ce que CommerceHub saura vendre
 
@@ -57,7 +57,11 @@ uv run pre-commit install
 uv run alembic upgrade head
 uv run commercehub check-db     # affiche la version de PostgreSQL et les schémas
 uv run commercehub seed-demo    # produits de démonstration (fictifs, sans doublon)
+uv run commercehub demo-check   # tout est-il prêt pour la démo d'achat ? (base, clés Stripe, Resend, vitrine)
+uv run commercehub order CH-000001  # état d'une commande, de son paiement et du dernier webhook
 ```
+
+La démo complète de N0 (achat de bout en bout, Stripe en mode test) est décrite dans [docs/niveaux/N0.md](docs/niveaux/N0.md#démo).
 
 Lancer l'API, sur http://127.0.0.1:8000 (documentation interactive sur `/docs`) :
 
