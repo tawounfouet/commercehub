@@ -7,7 +7,7 @@ les serveurs, des vraies variables d'environnement. Aucun secret n'a de valeur p
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,21 @@ class Settings(BaseSettings):
     )
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+
+    stripe_secret_key: SecretStr | None = Field(
+        default=None, description="Clé secrète Stripe ; sk_test_ en dehors de la production."
+    )
+    stripe_webhook_secret: SecretStr | None = Field(
+        default=None, description="Secret de signature des webhooks (whsec_...), donné par Stripe."
+    )
+
+    @model_validator(mode="after")
+    def refuse_live_keys_outside_prod(self) -> Settings:
+        """Une clé live hors production débiterait de vraies cartes : on refuse de démarrer."""
+        key = self.stripe_secret_key.get_secret_value() if self.stripe_secret_key else ""
+        if key and self.environment != "prod" and not key.startswith(("sk_test_", "rk_test_")):
+            raise ValueError("clé Stripe live refusée hors production : utiliser une clé sk_test_")
+        return self
 
 
 @lru_cache

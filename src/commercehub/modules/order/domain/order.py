@@ -8,13 +8,14 @@ somme des lignes. En N0, remises, taxes et frais de port valent zéro.
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
 from commercehub.modules.cart.public import CartId
 from commercehub.modules.catalog.public import ProductId
 from commercehub.modules.order.domain.ids import OrderId, OrderLineId
+from commercehub.shared.errors import DomainError
 from commercehub.shared.money import Money, sum_money
 
 NUMBER_PATTERN = re.compile(r"CH-\d{6,}")
@@ -34,6 +35,14 @@ class OrderStatus(StrEnum):
 
 class InvalidOrder(ValueError):
     """Commande incohérente : c'est un bug, pas une erreur du client."""
+
+
+class InvalidTransition(DomainError):
+    """Changement de statut interdit par la machine à états."""
+
+    code = "INVALID_TRANSITION"
+    status = 409
+    title = "Changement de statut interdit"
 
 
 def format_number(sequence_value: int) -> str:
@@ -122,3 +131,10 @@ class Order:
             total=subtotal,
             placed_at=placed_at,
         )
+
+    def mark_paid(self) -> Order:
+        """La commande payée. Seule une commande en attente de paiement peut le devenir ; les
+        autres transitions arrivent en N3 (docs/modelisation.md, section 7.1)."""
+        if self.status is not OrderStatus.PENDING_PAYMENT:
+            raise InvalidTransition(f"La commande {self.number} est {self.status.value}.")
+        return replace(self, status=OrderStatus.PAID)

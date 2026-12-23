@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,6 +15,7 @@ from commercehub.entrypoints.api import create_app
 from commercehub.modules.cart.infrastructure import tables as cart_tables
 from commercehub.modules.catalog.infrastructure.demo import seed_demo_catalog
 from commercehub.modules.order.infrastructure import tables as order_tables
+from tests.integration.stripe_de_test import StripeDeTest
 
 RACINE = Path(__file__).resolve().parents[2]
 PANIERS = "/store/v1/carts"
@@ -23,7 +25,12 @@ pytestmark = pytest.mark.integration
 
 def vider(engine: Engine) -> None:
     with engine.begin() as connexion:
-        connexion.execute(text('truncate cart.cart, "order"."order", catalog.product cascade'))
+        connexion.execute(
+            text(
+                'truncate cart.cart, "order"."order", "order".checkout_request, catalog.product, '
+                "payment.payment, payment.processed_webhook cascade"
+            )
+        )
 
 
 @pytest.fixture
@@ -38,7 +45,13 @@ def base(engine: Engine) -> Iterator[Engine]:
 
 @pytest.fixture
 def client(base: Engine) -> TestClient:
-    return TestClient(create_app(base))
+    return TestClient(create_app(base, payment_provider=StripeDeTest()))
+
+
+def valider(client: TestClient, panier: str, cle: str | None = None) -> Any:
+    return client.post(
+        f"{PANIERS}/{panier}/complete", headers={"Idempotency-Key": cle or str(uuid.uuid4())}
+    )
 
 
 def produit(client: TestClient, slug: str = "t-shirt-coton-bio") -> dict[str, Any]:
@@ -78,7 +91,7 @@ def test_parcours_complet(client: TestClient, base: Engine) -> None:
     assert ligne["title"] == "T-shirt coton bio"
     assert lu["totals"]["total"] == {"amount": 8970, "currency": "EUR"}
 
-    validation = client.post(f"{PANIERS}/{panier}/complete")
+    validation = valider(client, panier)
     assert validation.status_code == 201
     commande = validation.json()["order"]
     assert commande["status"] == "pending_payment"
@@ -101,7 +114,7 @@ def test_la_commande_garde_le_prix_du_panier(client: TestClient, base: Engine) -
     with base.begin() as connexion:
         connexion.execute(text("update catalog.product set price_amount = 9900"))
 
-    commande = client.post(f"{PANIERS}/{panier}/complete").json()["order"]
+    commande = valider(client, panier).json()["order"]
 
     assert commande["total"] == {"amount": 5980, "currency": "EUR"}
 
@@ -110,10 +123,10 @@ def test_un_panier_valide_est_fige(client: TestClient) -> None:
     panier = nouveau_panier(client)
     tshirt = produit(client)["id"]
     ajouter(client, panier, tshirt, 1)
-    client.post(f"{PANIERS}/{panier}/complete")
+    valider(client, panier)
 
     for reponse in (
-        client.post(f"{PANIERS}/{panier}/complete"),
+        valider(client, panier),
         ajouter(client, panier, tshirt, 1),
     ):
         assert reponse.status_code == 409
@@ -127,9 +140,7 @@ def test_deux_validations_simultanees_ne_creent_qu_une_commande(
     ajouter(client, panier, produit(client)["id"], 1)
 
     with ThreadPoolExecutor(max_workers=2) as executeur:
-        reponses = list(
-            executeur.map(lambda _: client.post(f"{PANIERS}/{panier}/complete"), range(2))
-        )
+        reponses = list(executeur.map(lambda _: valider(client, panier), range(2)))
 
     assert sorted(r.status_code for r in reponses) == [201, 409]
     with base.connect() as connexion:
@@ -141,7 +152,7 @@ def test_les_numeros_de_commande_croissent(client: TestClient) -> None:
     for _ in range(3):
         panier = nouveau_panier(client)
         ajouter(client, panier, produit(client)["id"], 1)
-        numeros.append(client.post(f"{PANIERS}/{panier}/complete").json()["order"]["number"])
+        numeros.append(valider(client, panier).json()["order"]["number"])
 
     assert numeros == sorted(numeros)
     assert len(set(numeros)) == 3
@@ -164,7 +175,7 @@ def test_erreurs(client: TestClient, base: Engine, cas: str, statut: int, code: 
     tshirt = produit(client)["id"]
     match cas:
         case "panier vide":
-            reponse = client.post(f"{PANIERS}/{nouveau_panier(client)}/complete")
+            reponse = valider(client, nouveau_panier(client))
         case "panier inconnu":
             reponse = client.get(f"{PANIERS}/cart_01jfk3n6q4cj2t4h8v0p7d9x5e")
         case "produit inconnu":
