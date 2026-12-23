@@ -72,3 +72,36 @@ jobs:
         run: uv run alembic upgrade head
       - name: pytest
         run: uv run pytest
+
+  vitrine:
+    name: Vitrine (tokens, types, construction, accessibilité)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: storefront
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: storefront/package-lock.json
+      - name: Installer les dépendances
+        run: npm ci
+      - name: tokens.css à jour avec tokens.json
+        run: npm run tokens:check
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Construction
+        run: npm run build
+      - name: Navigateur de test
+        run: npx playwright install --with-deps chromium
+      - name: axe-core avec Playwright (WCAG A et AA, clair, sombre, mobile)
+        run: npm run test:a11y
+      - name: Traces des tests en échec
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-traces
+          path: storefront/test-results/
+          retention-days: 7

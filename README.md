@@ -118,6 +118,22 @@ uv run mypy                # typage strict
 uv run lint-imports        # frontières des modules
 ```
 
+## Vitrine (Next.js)
+
+La vitrine est dans `storefront/` : Next.js, Tailwind et les tokens du design system (docs/design-system.md). Elle parle à l'API par le serveur Next.js ; le navigateur ne contacte que la vitrine et Stripe.
+
+```bash
+cd storefront
+npm install
+cp .env.example .env.local   # COMMERCEHUB_API_URL et STRIPE_PUBLISHABLE_KEY (pk_test_...)
+npm run dev                  # http://localhost:3000, avec l'API lancée à côté
+```
+
+- **Tokens** : `styles/tokens.json` est la source ; `npm run tokens` régénère `styles/tokens.css`. Ne jamais modifier `tokens.css` à la main (la CI le vérifie).
+- **Thème** : il suit le réglage du système (clair ou sombre), sans bouton.
+- **Accessibilité** : `npm run build && npm run test:a11y` parcourt V1 à V5 avec axe-core (WCAG A et AA), en clair, en sombre et sur mobile, contre une API simulée (`tests/mock-api.mjs`).
+- **Paiement** : la carte se saisit dans le Payment Element de Stripe ; pour essayer, la carte de test `4242 4242 4242 4242`, une date future, n'importe quel code. La commande ne passe à « payée » qu'à la réception du webhook (voir « Paiement Stripe en mode test »).
+
 ## Organisation du code
 
 ```

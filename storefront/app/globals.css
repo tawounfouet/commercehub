@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* Les variantes dark: suivent le même attribut que les tokens (design-system.md, section 11.2). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Tailwind lit les tokens : les classes suivent le thème sans style propre au thème sombre. */
+@theme inline {
+  --color-surface-50: var(--surface-50);
+  --color-surface-100: var(--surface-100);
+  --color-surface-200: var(--surface-200);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-on-accent: var(--on-accent);
+  --color-focus-ring: var(--focus-ring);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+}
+
+/* Les polices sont servies par l'application (next/font) : leur nom de famille est généré. */
+:root {
+  --font-sans: var(--font-face-sans), "Instrument Sans", system-ui, sans-serif;
+  --font-mono: var(--font-face-mono), "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Styles de base dans la couche « base » de Tailwind : les classes utilitaires (couche
+   « utilities ») passent devant, sinon la couleur des liens écraserait celle des boutons. */
+@layer base {
+  html {
+    background: var(--surface-50);
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  /* Focus clavier : anneau focus-ring de 2px plein, décalé de 2px, jamais supprimé. */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Liens : soulignés, pour ne pas dépendre de la couleur seule. */
+  a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@utility text-display {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+@utility text-heading-1 {
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@utility text-heading-2 {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+}
+@utility text-heading-3 {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+@utility text-body {
+  font-size: 15px;
+  line-height: 22px;
+}
+@utility text-body-sm {
+  font-size: 13px;
+  line-height: 18px;
+}
+@utility text-label {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+}
+@utility text-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 18px;
+}
