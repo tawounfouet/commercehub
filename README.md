@@ -150,7 +150,7 @@ Le détail est dans la [feuille de route](docs/feuille-de-route.md), section 2.
 
 ## Contribuer, même seul
 
-- Le travail est suivi dans Azure Boards. Chaque commit et chaque pull request cite son élément de travail avec `AB#<numéro>`.
+- Le travail est suivi dans les [issues](https://github.com/tawounfouet/commercehub/issues), un [jalon par niveau](https://github.com/tawounfouet/commercehub/milestones) et un projet GitHub. Chaque pull request ferme son issue avec `Closes #<numéro>`.
 - Une branche courte par élément de travail, fusionnée dans `main` par pull request quand la CI est verte.
 - Aucun secret dans le dépôt : copier `.env.example` en `.env`, qui n'est jamais commité.
 
