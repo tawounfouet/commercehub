@@ -238,9 +238,9 @@ Pour chaque niveau : objectif, primitives, concepts de conception, invariants à
 **Critères de fin**
 - [ ] Dépôt initialisé (section 3.4) : README, licence, `.gitignore`, documents de conception dans `docs/`, `main` protégée.
 - [ ] Achat complet en local, Stripe en mode test, e-mail reçu.
-- [ ] CI verte (lint, typage, tests).
-- [ ] ADR 0001 (structure du dépôt et des modules) et ADR 0002 (représentation de Money).
-- [ ] ADR 0003 (identifiants : UUID v7 en base, préfixe de type dans l'API).
+- [x] CI verte (lint, typage, tests).
+- [x] ADR 0001 (structure du dépôt et des modules) et ADR 0002 (représentation de Money).
+- [x] ADR 0003 (identifiants : UUID v7 en base, préfixe de type dans l'API).
 
 ---
 
