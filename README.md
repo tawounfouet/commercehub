@@ -9,7 +9,7 @@ Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la
 | Étape | État |
 |---|---|
 | Conception (feuille de route, architecture, modèle, contrats, écrans, design system) | Terminée le 19 décembre 2026 |
-| N0 - Squelette : un produit, un panier, un paiement Stripe en test, un e-mail | À démarrer |
+| N0 - Squelette : un produit, un panier, un paiement Stripe en test, un e-mail | En cours ([jalon N0](https://github.com/tawounfouet/commercehub/milestone/1)) |
 
 ## Ce que CommerceHub saura vendre
 
@@ -29,6 +29,41 @@ Projet de [WebTech Solutions](https://github.com/tawounfouet), construit avec la
 | E-mails, fichiers | Resend, Cloudflare R2 |
 | Vitrine et back-office | Next.js et Tailwind, design system CommerceHub (WCAG 2.2 AA) |
 | Hébergement | VPS Hetzner |
+
+## Démarrer en local
+
+Prérequis : [uv](https://docs.astral.sh/uv/) (il installe Python 3.14 si besoin).
+
+```bash
+uv sync                                   # dépendances et environnement virtuel
+uv run pre-commit install                 # vérifications avant chaque commit
+uv run uvicorn commercehub.entrypoints.api:app --reload   # API sur http://127.0.0.1:8000
+```
+
+Vérifications (les mêmes qu'en CI) :
+
+```bash
+uv run pytest              # tests
+uv run ruff check .        # lint
+uv run ruff format .       # formatage
+uv run mypy                # typage strict
+uv run lint-imports        # frontières des modules
+```
+
+## Organisation du code
+
+```
+src/commercehub/
+  entrypoints/    application FastAPI (et, plus tard, worker d'outbox et CLI)
+  modules/        un dossier par module : domain/, application/, infrastructure/, api/, public.py
+  shared/         primitives partagées : Money, identifiants, outbox...
+```
+
+Trois règles, vérifiées par import-linter (voir [architecture, sections 8 et 9](docs/architecture.md)) :
+
+1. `entrypoints` dépend de `modules`, qui dépend de `shared` ; jamais l'inverse.
+2. Un module n'importe un autre module que par son `public.py`.
+3. Dans un module, `api` et `infrastructure` dépendent de `application`, qui dépend de `domain`.
 
 ## Documentation
 
