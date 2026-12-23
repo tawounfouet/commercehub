@@ -18,13 +18,7 @@ from commercehub.modules.catalog.application.products import (
     list_published_products,
 )
 from commercehub.modules.catalog.domain.product import Product
-
-
-class MoneyOut(BaseModel):
-    """Montant en unités mineures et code de devise ISO 4217 (docs/interfaces.md, section 2.1)."""
-
-    amount: int = Field(examples=[2990])
-    currency: str = Field(pattern="^[A-Z]{3}$", examples=["EUR"])
+from commercehub.shared.schemas import MoneyOut
 
 
 class ProductOut(BaseModel):
@@ -41,7 +35,7 @@ class ProductOut(BaseModel):
             id=str(product.id),
             title=product.title,
             slug=product.slug,
-            price=MoneyOut(amount=product.price.amount, currency=product.price.currency),
+            price=MoneyOut.of(product.price),
         )
 
 

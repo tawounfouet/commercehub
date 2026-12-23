@@ -1,18 +1,10 @@
 """Interface publique du module order.
 
 Seul point d'entrée autorisé pour les autres modules (import-linter le vérifie).
-Les fonctions de service et les DTO arrivent avec les issues métier.
+Les services pour les autres modules (``mark_paid``...) arrivent avec le paiement (#9).
 """
 
-from commercehub.shared.ids import EntityId
+from commercehub.modules.order.domain.ids import OrderId, OrderLineId
+from commercehub.modules.order.domain.order import OrderStatus
 
-
-class OrderId(EntityId, prefix="ord"):
-    """Commande. Forme de l'API : ``ord_...``."""
-
-
-class OrderLineId(EntityId, prefix="oli"):
-    """Ligne de commande. Forme de l'API : ``oli_...``."""
-
-
-__all__ = ["OrderId", "OrderLineId"]
+__all__ = ["OrderId", "OrderLineId", "OrderStatus"]

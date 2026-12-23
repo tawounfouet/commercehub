@@ -1,27 +1,26 @@
 """Repository SQL des produits (PostgreSQL, SQLAlchemy Core)."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 import sqlalchemy as sa
-from sqlalchemy import Engine
 
 from commercehub.modules.catalog.domain.ids import ProductId
 from commercehub.modules.catalog.domain.product import Product, ProductStatus
 from commercehub.modules.catalog.infrastructure.tables import product as product_table
+from commercehub.shared.db import EngineSource, resolve_engine
 from commercehub.shared.money import Money
 
 
 class SqlProductRepository:
     """Implémente ``ProductRepository``. Chaque lecture ouvre sa propre connexion."""
 
-    def __init__(self, engine: Engine | Callable[[], Engine]) -> None:
-        # Un moteur, ou une fonction qui le crée au premier usage : l'application démarre
-        # sans base (GET /health), la connexion n'est demandée qu'à la première lecture.
+    def __init__(self, engine: EngineSource) -> None:
+        # La connexion n'est demandée qu'à la première lecture : l'application démarre sans
+        # base (GET /health).
         self._engine = engine
 
     def _connect(self) -> sa.Connection:
-        engine = self._engine if isinstance(self._engine, Engine) else self._engine()
-        return engine.connect()
+        return resolve_engine(self._engine).connect()
 
     def get(self, product_id: ProductId) -> Product | None:
         return self._one(product_table.c.id == product_id.value)

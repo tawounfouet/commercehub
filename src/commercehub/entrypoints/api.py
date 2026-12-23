@@ -3,18 +3,22 @@
 Lancement en local : ``uv run commercehub serve``
 """
 
-from collections.abc import Callable
 from typing import Literal
 
 from fastapi import FastAPI
 from pydantic import BaseModel
-from sqlalchemy import Engine
 
 from commercehub.entrypoints import problems
+from commercehub.entrypoints.wiring import SqlCartUnitOfWork, SqlCheckoutUnitOfWork
+from commercehub.modules.cart.api.routes import build_router as cart_router
+from commercehub.modules.cart.application.carts import CartUnitOfWork, Catalog
 from commercehub.modules.catalog.api.routes import build_router as catalog_router
 from commercehub.modules.catalog.application.products import ProductRepository
 from commercehub.modules.catalog.infrastructure.repository import SqlProductRepository
-from commercehub.shared.db import get_engine
+from commercehub.modules.catalog.public import CatalogService
+from commercehub.modules.order.api.routes import build_router as order_router
+from commercehub.modules.order.application.checkout import CheckoutUnitOfWork
+from commercehub.shared.db import EngineSource, get_engine
 
 
 class Health(BaseModel):
@@ -23,7 +27,7 @@ class Health(BaseModel):
     status: Literal["ok"]
 
 
-def create_app(engine: Engine | Callable[[], Engine] = get_engine) -> FastAPI:
+def create_app(engine: EngineSource = get_engine) -> FastAPI:
     """Construit l'application.
 
     ``engine`` est le moteur SQLAlchemy, ou la fonction qui le crée : par défaut celle de
@@ -38,11 +42,23 @@ def create_app(engine: Engine | Callable[[], Engine] = get_engine) -> FastAPI:
         return Health(status="ok")
 
     products = SqlProductRepository(engine)
+    catalog = CatalogService(products)
 
     def product_repository() -> ProductRepository:
         return products
 
+    def catalog_service() -> Catalog:
+        return catalog
+
+    def cart_uow() -> CartUnitOfWork:
+        return SqlCartUnitOfWork(engine)  # un unit of work neuf par requête
+
+    def checkout_uow() -> CheckoutUnitOfWork:
+        return SqlCheckoutUnitOfWork(engine)
+
     app.include_router(catalog_router(product_repository))
+    app.include_router(cart_router(cart_uow, catalog_service))
+    app.include_router(order_router(checkout_uow))
     return app
 
 
