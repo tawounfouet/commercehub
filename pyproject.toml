@@ -20,6 +20,7 @@ commercehub = "commercehub.entrypoints.cli:main"
 [dependency-groups]
 dev = [
     "httpx>=0.28",
+    "hypothesis>=6.120",
     "import-linter>=2.1",
     "mypy>=1.13",
     "pre-commit>=4.0",
@@ -45,6 +46,9 @@ extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF", "PT", "C4"]
+# Les exceptions de domaine se nomment comme dans docs/interfaces.md : CurrencyMismatch,
+# PaymentMethodNotAvailable... sans suffixe Error.
+ignore = ["N818"]
 
 [tool.mypy]
 strict = true
@@ -53,8 +57,8 @@ files = ["src", "tests"]
 mypy_path = "src"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+testpaths = ["tests", "src"]
+addopts = "-ra --strict-markers --doctest-modules"
 markers = [
     "integration: test qui a besoin de PostgreSQL (DATABASE_URL), ignoré sinon",
 ]
