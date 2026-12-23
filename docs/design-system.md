@@ -334,6 +334,8 @@ Le contexte réglementaire (directive européenne sur l'accessibilité, exemptio
 
 Vérifications déjà faites sur le design system : contrastes calculés dans les deux thèmes (section 4.3), aperçus des composants contrôlés avec axe-core (critères WCAG A et AA) en clair et en sombre sans violation, et parcours au clavier des cartes produits et du tableau. Un test automatique ne repère qu'une partie des défauts : l'audit RGAA reste nécessaire avant toute vente réelle.
 
+Vitrine N0 (section 11.4) : parcours V1 à V5 sans violation WCAG A ou AA en clair, en sombre et sur mobile, vérifié par axe-core à chaque pull request.
+
 ---
 
 ## 11. Intégration dans Next.js et Tailwind
@@ -409,7 +411,25 @@ Ce fichier se génère à partir de `tokens.json` par un petit script, pour que 
 
 ### 11.2 Configuration Tailwind
 
-Exposer chaque token en variable CSS (`--surface-50`, `--accent`, `--space-4`...), le thème sombre sous `[data-theme="dark"]`, puis brancher Tailwind sur ces variables pour que les classes suivent le thème :
+Exposer chaque token en variable CSS (`--surface-50`, `--accent`, `--space-4`...), le thème sombre sous `[data-theme="dark"]`, puis brancher Tailwind sur ces variables pour que les classes suivent le thème.
+
+La vitrine utilise **Tailwind 4**, qui se configure en CSS, dans `app/globals.css` (extrait ; détail en section 11.4) :
+
+```css
+@import "tailwindcss";
+@import "../styles/tokens.css";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-surface-50: var(--surface-50);
+  --color-ink: var(--ink);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  /* ... une ligne par couleur ; les rayons et les polices sont lus directement dans tokens.css */
+}
+```
+
+Pour mémoire, la même correspondance avec Tailwind 3 :
 
 ```js
 // tailwind.config.js (extrait)
@@ -431,9 +451,9 @@ theme: {
 }
 ```
 
-Charger les polices avec `next/font/google` (Instrument Sans 400, 500, 600 ; IBM Plex Mono 400) : les fichiers sont téléchargés à la construction et servis par l'application, sans appel à Google depuis le navigateur du client.
+Charger les polices avec `next/font` (Instrument Sans 400, 500, 600 ; IBM Plex Mono 400), qui les sert depuis l'application, sans appel à Google depuis le navigateur du client. En N0, la vitrine utilise `next/font/local` sur les fichiers des paquets `@fontsource` plutôt que `next/font/google` : le résultat est le même pour le client, et la construction ne dépend pas du réseau (section 11.4).
 
-Pour que les variantes `dark:` de Tailwind suivent le même attribut, ajouter `darkMode: ['selector', '[data-theme="dark"]']` à la configuration. Au départ, le thème suit le réglage du système : un petit script placé avant le premier affichage pose `data-theme` d'après `prefers-color-scheme`, pour éviter un flash. Un choix enregistré côté client (clair, sombre, système) pourra s'y ajouter plus tard dans « Mon compte », sans refonte.
+Pour que les variantes `dark:` de Tailwind suivent le même attribut : `@custom-variant dark (...)` avec Tailwind 4, comme ci-dessus, ou `darkMode: ['selector', '[data-theme="dark"]']` avec Tailwind 3. Au départ, le thème suit le réglage du système : un petit script placé avant le premier affichage pose `data-theme` d'après `prefers-color-scheme`, pour éviter un flash. Un choix enregistré côté client (clair, sombre, système) pourra s'y ajouter plus tard dans « Mon compte », sans refonte.
 
 ### 11.3 Où vivent les composants
 
@@ -445,15 +465,37 @@ Pour que les variantes `dark:` de Tailwind suivent le même attribut, ajouter `d
 
 Le back-office réutilise les mêmes composants (voir les choix à trancher, section 14).
 
+### 11.4 La vitrine en N0
+
+Mise en place avec l'issue #11 (23 décembre 2026), dans `storefront/`.
+
+| Élément | Choix | Pourquoi |
+|---|---|---|
+| Cadre | Next.js 16 (App Router), React 19 | Version courante ; les écrans sont des composants serveur, les formulaires des actions serveur qui marchent sans JavaScript |
+| Styles | Tailwind 4, configuré en CSS (`@theme inline`) | Version courante ; Tailwind lit les variables de `tokens.css`, les classes suivent donc le thème |
+| Typage | TypeScript 5.9 | TypeScript 7, la réécriture native, n'expose pas encore l'API dont Next.js se sert |
+| Polices | `next/font/local` sur les fichiers `@fontsource` | Même résultat que `next/font/google` pour le client, construction sans réseau |
+| Tokens | `styles/tokens.json` source, `npm run tokens` génère `tokens.css` | Les valeurs ne sont jamais recopiées ; la CI échoue si `tokens.css` n'est pas à jour (`npm run tokens:check`) |
+| Composants | `Button` et `Price` dans `components/ui/` | Ce que N0 demande (section 12) ; mêmes props et mêmes règles que les références |
+| Paiement | Payment Element de Stripe, apparence reprise des tokens du thème actif | Correspondance de la section 15.6, mise à jour quand le thème change |
+
+Règles apprises en route :
+
+- **Les styles de base vont dans la couche `base` de Tailwind** (`@layer base`). Une règle globale écrite hors couche, comme la couleur des liens, passe devant les classes utilitaires : le texte d'un lien en forme de bouton devenait de la couleur de son fond.
+- **axe-core classe « à vérifier » un contraste qu'il ne sait pas trancher**, y compris un texte de la couleur de son fond (1:1), qu'il croit caché exprès. Les tests de la vitrine traitent donc tout contraste « à vérifier » comme une erreur : la vitrine n'a ni texte sur image ni dégradé.
+- **Vérifier à l'œil en plus d'axe-core** : c'est une capture d'écran qui a révélé le défaut ci-dessus.
+
+Tests : `npm run test:a11y` parcourt V1 à V5 avec axe-core (critères WCAG 2.0, 2.1 et 2.2, niveaux A et AA) en clair, en sombre et sur mobile, contre une API simulée (`tests/mock-api.mjs`) ; un job de la CI les lance sur chaque pull request.
+
 ---
 
 ## 12. Arrivée par niveau
 
 | Niveau | Ce qui arrive du design system |
 |---|---|
-| N0 | Tokens et `tokens.css`, polices, `Button`, `Price` : de quoi acheter un produit de bout en bout |
+| N0 | Tokens et `tokens.css`, polices, `Button`, `Price` : de quoi acheter un produit de bout en bout. Avancés de N2 : le thème sombre (il vient des tokens) et les tests axe-core dans la CI (section 11.4) |
 | N1 | `TextField`, `DataTable`, `StatusBadge` (statuts du catalogue) dans le back-office |
-| N2 | `ProductCard`, `ErrorSummary`, thème sombre, tests axe-core dans la CI, parcours au clavier |
+| N2 | `ProductCard`, `ErrorSummary`, parcours au clavier (thème sombre et tests axe-core : en place dès N0) |
 | N3 | `StatusBadge` pour les statuts de commande et de paiement |
 | N4 | `StatusBadge` pour le stock (`in_stock`, `low_stock`, `out_of_stock`), `disabledReason` sur l'ajout au panier |
 | N5 | `Price` avec `compareAt` (promotions) ; statuts des virements (`reconciled`, `mismatch`) |
@@ -535,7 +577,7 @@ Le thème sombre ne demande aucun style propre aux écrans : il vient entièreme
 - les champs, cases et boutons radio gardent une bordure visible sur fond sombre ;
 - l'encart Stripe est une maquette : le vrai Payment Element se règle à part, avec l'API Appearance de Stripe (thème `night` et couleurs reprises des tokens).
 
-Vérification faite : contrôle visuel des écrans en thème sombre. Les couples de couleurs utilisés sont ceux dont le contraste est vérifié en section 4.3. Les maquettes ne remplacent pas le passage d'axe-core sur les vraies pages, prévu dès N2 (section 12).
+Vérification faite : contrôle visuel des écrans en thème sombre. Les couples de couleurs utilisés sont ceux dont le contraste est vérifié en section 4.3. Les maquettes ne remplacent pas le passage d'axe-core sur les vraies pages, en place dès N0 (section 11.4).
 
 ### 15.4 Règles pour les maquettes suivantes
 

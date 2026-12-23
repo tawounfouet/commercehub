@@ -1,0 +1,61 @@
+/* Généré par scripts/generate-tokens.mjs à partir de tokens.json : ne pas modifier. */
+
+:root, [data-theme="light"] {
+  --surface-50: #faf8f5;
+  --surface-100: #ffffff;
+  --surface-200: #f2eee8;
+  --border: #e3ddd4;
+  --border-strong: #8a8277;
+  --ink: #221e1a;
+  --ink-muted: #5f584f;
+  --accent: #155e75;
+  --accent-hover: #0f4c5f;
+  --on-accent: #ffffff;
+  --accent-subtle: #e3f0f3;
+  --focus-ring: var(--accent);
+  --success: #1d6b3a;
+  --success-subtle: #e4f3e9;
+  --warning: #8a5300;
+  --warning-subtle: #fbf0dc;
+  --danger: #b42318;
+  --danger-subtle: #fbe7e5;
+  --shadow-overlay: 0 8px 24px rgba(34, 30, 26, 0.12);
+}
+
+[data-theme="dark"] {
+  --surface-50: #161412;
+  --surface-100: #1f1c19;
+  --surface-200: #2a2622;
+  --border: #3a352f;
+  --border-strong: #7d756b;
+  --ink: #f3eee7;
+  --ink-muted: #b3aba0;
+  --accent: #5fb3c9;
+  --accent-hover: #7fc4d6;
+  --on-accent: #0d1f25;
+  --accent-subtle: #163640;
+  --focus-ring: var(--accent);
+  --success: #6fcf8e;
+  --success-subtle: #183a25;
+  --warning: #f0b45a;
+  --warning-subtle: #3d2c12;
+  --danger: #f28b82;
+  --danger-subtle: #45211d;
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
