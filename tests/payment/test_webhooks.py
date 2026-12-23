@@ -3,9 +3,10 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from commercehub.modules.cart.application.carts import add_line, create_cart
+from commercehub.modules.cart.application.carts import add_line, create_cart, set_email
 from commercehub.modules.order.application.checkout import Checkout, place_order
 from commercehub.modules.order.domain.order import OrderStatus
+from commercehub.modules.order.public import OrderPaid
 from commercehub.modules.payment.application.payments import (
     PaymentSucceeded,
     ProviderEvent,
@@ -17,6 +18,7 @@ from tests.fakes import (
     FakeCartUnitOfWork,
     FakeCatalog,
     FakeCheckoutUnitOfWork,
+    FakeMailer,
     FakeStripe,
     FakeWebhookUnitOfWork,
     Store,
@@ -30,6 +32,7 @@ def commande_validee(store: Store, montant: int = 2990, quantite: int = 2) -> Ch
     produit = next(iter(catalogue.products))
     cart = create_cart(FakeCartUnitOfWork(store))
     add_line(FakeCartUnitOfWork(store), catalogue, cart.id, produit, quantite)
+    set_email(FakeCartUnitOfWork(store), cart.id, "client@example.com")
     return place_order(FakeCheckoutUnitOfWork(store, FakeStripe()), cart.id, "cle-1")
 
 
@@ -54,9 +57,71 @@ def test_le_webhook_de_stripe_paie_la_commande() -> None:
     assert resultat is WebhookOutcome.PROCESSED
     assert statut(store, validation) is OrderStatus.PAID
     assert store.payments["pi_0001"].status is PaymentStatus.CAPTURED
-    (evenement,) = uow.published
-    assert isinstance(evenement, PaymentSucceeded)
-    assert evenement.order_id == validation.order.id.value
+    paiement, commande = uow.published
+    assert isinstance(paiement, PaymentSucceeded)
+    assert paiement.order_id == validation.order.id.value
+    assert isinstance(commande, OrderPaid)
+    assert (commande.order_id, commande.number, commande.customer_email) == (
+        validation.order.id,
+        validation.order.number,
+        "client@example.com",
+    )
+    assert commande.total == validation.order.total
+
+
+# --- E-mail de confirmation (issue #10) ----------------------------------------------------
+
+
+def test_la_confirmation_part_quand_la_commande_est_payee() -> None:
+    store, facteur = Store(), FakeMailer()
+    validation = commande_validee(store)
+
+    handle_provider_event(
+        FakeWebhookUnitOfWork(store, facteur), succeeded("evt_1", "pi_0001", 5980)
+    )
+
+    (message,) = facteur.sent
+    assert message.to == "client@example.com"
+    assert validation.order.number in message.subject
+    assert "Total TTC : 59,80\u00a0€" in message.text
+
+
+def test_pas_d_email_avant_la_confirmation_de_stripe() -> None:
+    store, facteur = Store(), FakeMailer()
+    commande_validee(store)
+
+    handle_provider_event(
+        FakeWebhookUnitOfWork(store, facteur),
+        ProviderEvent("evt_1", "payment_intent.processing", "pi_0001", None),
+    )
+
+    assert facteur.sent == []
+
+
+def test_un_webhook_rejoue_ne_renvoie_pas_l_email() -> None:
+    store, facteur = Store(), FakeMailer()
+    commande_validee(store)
+
+    for evenement in ("evt_1", "evt_1", "evt_2"):
+        handle_provider_event(
+            FakeWebhookUnitOfWork(store, facteur), succeeded(evenement, "pi_0001", 5980)
+        )
+
+    assert len(facteur.sent) == 1
+
+
+def test_une_panne_de_resend_ne_defait_pas_le_paiement() -> None:
+    store, facteur = Store(), FakeMailer()
+    validation = commande_validee(store)
+    facteur.broken = True
+
+    resultat = handle_provider_event(
+        FakeWebhookUnitOfWork(store, facteur), succeeded("evt_1", "pi_0001", 5980)
+    )
+
+    assert resultat is WebhookOutcome.PROCESSED
+    assert statut(store, validation) is OrderStatus.PAID
+    assert facteur.sent == []
 
 
 def test_un_webhook_recu_deux_fois_ne_change_rien() -> None:

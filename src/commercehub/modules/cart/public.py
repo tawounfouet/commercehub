@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from commercehub.modules.cart.application.carts import CartRepository
 from commercehub.modules.cart.domain.cart import (
     Cart,
+    CartEmailRequired,
     CartEmpty,
     CartNotActive,
     CartNotFound,
@@ -37,6 +38,7 @@ class CartView:
     currency: str
     lines: tuple[CartLineView, ...]
     total: Money
+    email: str | None
 
     @classmethod
     def of(cls, cart: Cart) -> CartView:
@@ -46,7 +48,7 @@ class CartView:
             )
             for line in cart.lines
         )
-        return cls(cart.id, cart.currency, lines, cart.subtotal)
+        return cls(cart.id, cart.currency, lines, cart.subtotal, cart.email)
 
 
 class CartService:
@@ -78,6 +80,7 @@ class CartService:
 
 
 __all__ = [
+    "CartEmailRequired",
     "CartEmpty",
     "CartId",
     "CartLineId",

@@ -40,6 +40,7 @@ class SqlOrderRepository:
                 shipping_total=order.shipping_total.amount,
                 total=order.total.amount,
                 placed_at=order.placed_at,
+                email=order.email,
             )
         )
         self._connection.execute(
@@ -100,6 +101,7 @@ class SqlOrderRepository:
             shipping_total=Money(row["shipping_total"], currency),
             total=Money(row["total"], currency),
             placed_at=row["placed_at"],
+            email=row["email"],
         )
 
 

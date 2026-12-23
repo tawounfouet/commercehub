@@ -11,6 +11,7 @@ cart = sa.Table(
     sa.Column("status", sa.Text(), nullable=False),
     sa.Column("currency", sa.CHAR(3), nullable=False),
     sa.Column("order_id", sa.Uuid(), nullable=True),
+    sa.Column("email", sa.Text(), nullable=True),
     sa.Column("created_at", sa.TIMESTAMP(timezone=True), nullable=False),
 )
 

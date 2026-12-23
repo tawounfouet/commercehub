@@ -9,6 +9,7 @@ Stripe sont hors transaction, comme dans la réalité.
 import copy
 import json
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from types import TracebackType
 from typing import Self
@@ -17,10 +18,12 @@ from commercehub.modules.cart.domain.cart import Cart
 from commercehub.modules.cart.domain.ids import CartId
 from commercehub.modules.cart.public import CartService
 from commercehub.modules.catalog.public import ProductId, ProductNotSellable, ProductView
+from commercehub.modules.notification.public import EmailMessage, NotificationService
 from commercehub.modules.order.application.checkout import CheckoutRequest
 from commercehub.modules.order.application.payments import on_payment_succeeded
 from commercehub.modules.order.domain.ids import OrderId
 from commercehub.modules.order.domain.order import Order, format_number
+from commercehub.modules.order.public import OrderPaid
 from commercehub.modules.payment.application.payments import (
     PaymentService,
     PaymentSucceeded,
@@ -191,6 +194,7 @@ class _FakeUnitOfWork:
     def __init__(self, store: Store) -> None:
         self.store = store
         self.staged: Store | None = None
+        self._after_commit: list[Callable[[], None]] = []
 
     def __enter__(self) -> Self:
         self.staged = copy.deepcopy(self.store)
@@ -204,6 +208,7 @@ class _FakeUnitOfWork:
         traceback: TracebackType | None,
     ) -> None:
         self.staged = None
+        self._after_commit.clear()
 
     def commit(self) -> None:
         assert self.staged is not None
@@ -212,6 +217,12 @@ class _FakeUnitOfWork:
         self.store.commits += 1
         self.staged = copy.deepcopy(self.store)
         self._open(self.staged)
+        actions, self._after_commit = self._after_commit, []
+        for action in actions:
+            action()
+
+    def after_commit(self, action: Callable[[], None]) -> None:
+        self._after_commit.append(action)
 
     def _open(self, staged: Store) -> None:
         raise NotImplementedError
@@ -241,17 +252,37 @@ class FakeCheckoutUnitOfWork(_FakeUnitOfWork):
         self.payments = PaymentService(FakePaymentRepository(staged), self.stripe)
 
 
-class FakeEvents:
-    """Comme ``InTransactionEvents`` : la commande réagit dans la même transaction."""
+class FakeMailer:
+    """Faux expéditeur : garde les messages ; ``broken`` simule une panne de Resend."""
 
-    def __init__(self, staged: Store, numbers: Store, published: list[DomainEvent]) -> None:
-        self.staged, self.numbers = staged, numbers
-        self.published = published  # partagée par l'unit of work : survit au commit
+    def __init__(self) -> None:
+        self.sent: list[EmailMessage] = []
+        self.broken = False
+
+    def send(self, message: EmailMessage) -> None:
+        if self.broken:
+            raise ConnectionError("Resend injoignable (double de test)")
+        self.sent.append(message)
+
+
+class FakeEvents:
+    """Comme ``InTransactionEvents`` : la commande réagit dans la même transaction, l'e-mail
+    part après le commit."""
+
+    def __init__(self, uow: FakeWebhookUnitOfWork, staged: Store) -> None:
+        self.uow, self.staged = uow, staged
 
     def publish(self, event: DomainEvent) -> None:
-        self.published.append(event)
+        self.uow.published.append(event)  # gardée par l'unit of work : survit au commit
         if isinstance(event, PaymentSucceeded):
-            on_payment_succeeded(FakeOrderRepository(self.staged, self.numbers), event)
+            on_payment_succeeded(FakeOrderRepository(self.staged, self.uow.store), self, event)
+        elif isinstance(event, OrderPaid):
+            paid = event
+
+            def confirm() -> None:
+                self.uow.notifications.on_order_paid(paid)
+
+            self.uow.after_commit(confirm)
 
 
 class FakeWebhookUnitOfWork(_FakeUnitOfWork):
@@ -259,14 +290,16 @@ class FakeWebhookUnitOfWork(_FakeUnitOfWork):
     webhooks: FakeWebhookLog
     events: FakeEvents
 
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, mailer: FakeMailer | None = None) -> None:
         super().__init__(store)
         self.published: list[DomainEvent] = []
+        self.mailer = mailer or FakeMailer()
+        self.notifications = NotificationService(self.mailer)
 
     def _open(self, staged: Store) -> None:
         self.payments = FakePaymentRepository(staged)
         self.webhooks = FakeWebhookLog(staged)
-        self.events = FakeEvents(staged, self.store, self.published)
+        self.events = FakeEvents(self, staged)
 
 
 class FakeCatalog:

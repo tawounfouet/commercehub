@@ -7,6 +7,7 @@ from hypothesis import strategies as st
 from commercehub.modules.cart.domain.cart import (
     MAX_QUANTITY,
     Cart,
+    CartEmailRequired,
     CartEmpty,
     CartNotActive,
     CartStatus,
@@ -85,9 +86,29 @@ def test_un_panier_vide_ne_se_valide_pas() -> None:
         panier().mark_completed(OrderId.new())
 
 
+def test_un_panier_sans_email_ne_se_valide_pas() -> None:
+    nouveau = panier()
+    nouveau.add(ProductId.new(), "T-shirt", Money(2990, "EUR"), 1)
+
+    with pytest.raises(CartEmailRequired) as erreur:
+        nouveau.mark_completed(OrderId.new())
+
+    assert erreur.value.field == "email"
+    assert nouveau.status is CartStatus.ACTIVE
+
+
+def test_l_email_est_enregistre_sans_espaces() -> None:
+    nouveau = panier()
+
+    nouveau.set_email("  client@example.com ")
+
+    assert nouveau.email == "client@example.com"
+
+
 def test_un_panier_valide_est_fige() -> None:
     nouveau = panier()
     nouveau.add(ProductId.new(), "T-shirt", Money(2990, "EUR"), 1)
+    nouveau.set_email("client@example.com")
     commande = OrderId.new()
 
     nouveau.mark_completed(commande)
@@ -96,6 +117,8 @@ def test_un_panier_valide_est_fige() -> None:
     assert nouveau.order_id == commande.value
     with pytest.raises(CartNotActive):
         nouveau.add(ProductId.new(), "Tasse", Money(1450, "EUR"), 1)
+    with pytest.raises(CartNotActive):
+        nouveau.set_email("autre@example.com")
     with pytest.raises(CartNotActive):
         nouveau.mark_completed(OrderId.new())
 

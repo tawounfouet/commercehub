@@ -95,6 +95,17 @@ Il faut un compte Stripe et la [CLI Stripe](https://docs.stripe.com/stripe-cli).
 
 La commande ne devient `paid` que par ce webhook signé, jamais sur la réponse du navigateur.
 
+Avant de valider le panier, il faut lui donner l'e-mail de l'acheteur, destinataire de la confirmation : `PATCH /store/v1/carts/<cart_id>` avec `{"email": "vous@example.com"}`.
+
+### E-mail de confirmation avec Resend
+
+Quand la commande passe à `paid`, la confirmation part à l'e-mail du panier : numéro de commande, produits, total TTC.
+
+- **Sans clé** (`RESEND_API_KEY` vide) : rien n'est envoyé, l'e-mail est écrit dans le journal de l'API.
+- **Avec une clé de [Resend](https://resend.com)** : l'expéditeur par défaut, `onboarding@resend.dev`, n'envoie qu'à l'adresse du compte Resend. C'est donc cette adresse qu'il faut mettre sur le panier pour recevoir l'e-mail. Pour écrire à n'importe qui, vérifier un domaine dans Resend puis renseigner `EMAIL_FROM`, par exemple `CommerceHub <commandes@votre-domaine.fr>`.
+
+L'e-mail part après l'enregistrement du paiement : s'il échoue, le paiement reste enregistré et l'échec est journalisé. Rejouer le webhook ne renvoie pas l'e-mail.
+
 Nouvelle migration : `uv run alembic revision -m "verbe et objet"`, puis l'écrire à la main. Une migration ne touche que le schéma d'un module, sans clé étrangère vers un autre schéma.
 
 Vérifications (les mêmes que la CI GitHub Actions, qui tourne sur chaque pull request et sur `main`) :

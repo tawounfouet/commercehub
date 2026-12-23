@@ -133,6 +133,7 @@ def place_order(
                 (line.product_id, line.title, line.quantity, line.unit_price) for line in cart.lines
             ],
             placed_at=clock(),
+            email=cart.email,
         )
         uow.orders.add(order)
         uow.carts.mark_completed(cart_id, order.id)

@@ -49,6 +49,7 @@ def client(base: Engine) -> TestClient:
 
 
 def valider(client: TestClient, panier: str, cle: str | None = None) -> Any:
+    client.patch(f"{PANIERS}/{panier}", json={"email": "client@example.com"})
     return client.post(
         f"{PANIERS}/{panier}/complete", headers={"Idempotency-Key": cle or str(uuid.uuid4())}
     )
@@ -85,6 +86,9 @@ def test_parcours_complet(client: TestClient, base: Engine) -> None:
     assert ajout.headers["location"].startswith(f"{PANIERS}/{panier}/lines/cli_")
     ajouter(client, panier, tshirt["id"], 1)
 
+    email = client.patch(f"{PANIERS}/{panier}", json={"email": "client@example.com"})
+    assert (email.status_code, email.json()["email"]) == (200, "client@example.com")
+
     lu = client.get(f"{PANIERS}/{panier}").json()
     (ligne,) = lu["lines"]
     assert ligne["quantity"] == 3
@@ -100,11 +104,13 @@ def test_parcours_complet(client: TestClient, base: Engine) -> None:
     assert client.get(f"{PANIERS}/{panier}").json()["status"] == "completed"
 
     with base.connect() as connexion:
-        en_base = connexion.execute(text('select number, status, total from "order"."order"')).one()
+        en_base = connexion.execute(
+            text('select number, status, total, email from "order"."order"')
+        ).one()
         lignes = connexion.execute(
             text('select product_title, quantity, unit_amount from "order".order_line')
         ).all()
-    assert tuple(en_base) == (commande["number"], "pending_payment", 8970)
+    assert tuple(en_base) == (commande["number"], "pending_payment", 8970, "client@example.com")
     assert [tuple(ligne) for ligne in lignes] == [("T-shirt coton bio", 3, 2990)]
 
 
@@ -169,6 +175,9 @@ def test_les_numeros_de_commande_croissent(client: TestClient) -> None:
         ("cumul trop grand", 422, "VALIDATION_ERROR"),
         ("autre devise", 409, "PRICE_NOT_FOUND"),
         ("devise inconnue", 422, "VALIDATION_ERROR"),
+        ("e-mail invalide", 422, "VALIDATION_ERROR"),
+        ("validation sans e-mail", 422, "VALIDATION_ERROR"),
+        ("e-mail d'un panier validé", 409, "CART_NOT_ACTIVE"),
     ],
 )
 def test_erreurs(client: TestClient, base: Engine, cas: str, statut: int, code: str) -> None:
@@ -194,6 +203,25 @@ def test_erreurs(client: TestClient, base: Engine, cas: str, statut: int, code: 
             reponse = ajouter(client, nouveau_panier(client, "USD"), tshirt, 1)
         case "devise inconnue":
             reponse = client.post(PANIERS, json={"currency": "ZZZ"})
+        case "e-mail invalide":
+            reponse = client.patch(
+                f"{PANIERS}/{nouveau_panier(client)}", json={"email": "pas-un-email"}
+            )
+            assert reponse.json()["errors"][0]["field"] == "email"
+        case "validation sans e-mail":
+            panier = nouveau_panier(client)
+            ajouter(client, panier, tshirt, 1)
+            reponse = client.post(
+                f"{PANIERS}/{panier}/complete", headers={"Idempotency-Key": "sans-email"}
+            )
+            assert reponse.json()["errors"] == [
+                {"field": "email", "message": "Renseignez l'e-mail du panier avant de le valider."}
+            ]
+        case "e-mail d'un panier validé":
+            panier = nouveau_panier(client)
+            ajouter(client, panier, tshirt, 1)
+            valider(client, panier)
+            reponse = client.patch(f"{PANIERS}/{panier}", json={"email": "autre@example.com"})
 
     assert (reponse.status_code, reponse.json()["code"]) == (statut, code)
     assert reponse.headers["content-type"] == "application/problem+json"

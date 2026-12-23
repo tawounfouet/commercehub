@@ -20,6 +20,7 @@ order = sa.Table(
     sa.Column("shipping_total", sa.BigInteger(), nullable=False),
     sa.Column("total", sa.BigInteger(), nullable=False),
     sa.Column("placed_at", sa.TIMESTAMP(timezone=True), nullable=False),
+    sa.Column("email", sa.Text(), nullable=True),
 )
 
 order_line = sa.Table(

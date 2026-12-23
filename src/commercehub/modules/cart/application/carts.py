@@ -84,6 +84,15 @@ def add_line(
     return cart, line
 
 
+def set_email(uow: CartUnitOfWork, cart_id: CartId, email: str) -> Cart:
+    with uow:
+        cart = _load(uow, cart_id, for_update=True)
+        cart.set_email(email)
+        uow.carts.save(cart)
+        uow.commit()
+    return cart
+
+
 def _load(uow: CartUnitOfWork, cart_id: CartId, *, for_update: bool = False) -> Cart:
     cart = uow.carts.get(cart_id, for_update=for_update)
     if cart is None:
