@@ -25,6 +25,7 @@ class SqlCartRepository:
                 status=cart.status.value,
                 currency=cart.currency,
                 order_id=cart.order_id,
+                email=cart.email,
                 created_at=cart.created_at,
             )
         )
@@ -59,13 +60,14 @@ class SqlCartRepository:
                 for line in lines
             ],
             order_id=row["order_id"],
+            email=row["email"],
         )
 
     def save(self, cart: Cart) -> None:
         self._connection.execute(
             cart_table.update()
             .where(cart_table.c.id == cart.id.value)
-            .values(status=cart.status.value, order_id=cart.order_id)
+            .values(status=cart.status.value, order_id=cart.order_id, email=cart.email)
         )
         self._save_lines(cart)
 

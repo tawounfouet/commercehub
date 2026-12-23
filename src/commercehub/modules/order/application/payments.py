@@ -2,19 +2,24 @@
 
 Appelé à la réception de l'événement ``PaymentSucceeded``, dans la transaction du webhook.
 C'est le seul chemin vers ``paid`` : ni la vitrine, ni le navigateur ne peuvent le prendre.
+La commande publie alors ``OrderPaid``, une seule fois par commande.
 """
 
 import logging
 
 from commercehub.modules.order.application.checkout import OrderRepository
+from commercehub.modules.order.application.events import OrderPaid
 from commercehub.modules.order.domain.ids import OrderId
 from commercehub.modules.order.domain.order import OrderStatus
 from commercehub.modules.payment.public import PaymentSucceeded
+from commercehub.shared.events import EventPublisher
 
 logger = logging.getLogger(__name__)
 
 
-def on_payment_succeeded(orders: OrderRepository, event: PaymentSucceeded) -> bool:
+def on_payment_succeeded(
+    orders: OrderRepository, events: EventPublisher, event: PaymentSucceeded
+) -> bool:
     """Marque la commande payée. Renvoie ``False`` quand il n'y a rien à faire."""
     order = orders.get(OrderId(event.order_id), for_update=True)
     if order is None:
@@ -33,5 +38,7 @@ def on_payment_succeeded(orders: OrderRepository, event: PaymentSucceeded) -> bo
             order.total,
         )
         return False
-    orders.update_status(order.mark_paid())
+    paid = order.mark_paid()
+    orders.update_status(paid)
+    events.publish(OrderPaid.of(paid, event.payment_id))
     return True

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from commercehub.modules.cart.application.carts import (
     CartUnitOfWork,
@@ -15,6 +15,7 @@ from commercehub.modules.cart.application.carts import (
     add_line,
     create_cart,
     get_cart,
+    set_email,
 )
 from commercehub.modules.cart.domain.cart import MAX_QUANTITY, Cart, CartLine, CartNotFound
 from commercehub.modules.cart.domain.ids import CartId
@@ -29,6 +30,12 @@ PREFIX = "/store/v1/carts"
 
 class CartIn(BaseModel):
     currency: str = Field(default="EUR", pattern="^[A-Z]{3}$", examples=["EUR"])
+
+
+class CartPatchIn(BaseModel):
+    """En N0, l'e-mail seul ; les adresses de livraison et de facturation arrivent en N2."""
+
+    email: EmailStr = Field(examples=["client@example.com"])
 
 
 class LineIn(BaseModel):
@@ -71,6 +78,7 @@ class CartOut(BaseModel):
     id: str
     status: str
     currency: str
+    email: str | None
     lines: list[CartLineOut]
     totals: TotalsOut
 
@@ -82,6 +90,7 @@ class CartOut(BaseModel):
             id=str(cart.id),
             status=cart.status.value,
             currency=cart.currency,
+            email=cart.email,
             lines=[CartLineOut.of(line) for line in cart.lines],
             # N0 : ni remise, ni taxe, ni frais de port (N5 et N6)
             totals=TotalsOut(
@@ -121,6 +130,10 @@ def build_router(
     @router.get("/{cart_id}", summary="Lire un panier et ses totaux")
     def read_cart(cart_id: str, uow: Uow) -> CartOut:
         return CartOut.of(get_cart(uow, parse_cart_id(cart_id)))
+
+    @router.patch("/{cart_id}", summary="Renseigner l'e-mail de l'acheteur")
+    def patch_cart(cart_id: str, body: CartPatchIn, uow: Uow) -> CartOut:
+        return CartOut.of(set_email(uow, parse_cart_id(cart_id), body.email))
 
     @router.post(
         "/{cart_id}/lines",

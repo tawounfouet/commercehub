@@ -57,6 +57,14 @@ class PriceNotFound(DomainError):
     title = "Prix introuvable"
 
 
+class CartEmailRequired(InvalidRequest):
+    """Validation d'un panier sans e-mail : la confirmation de commande n'aurait pas de
+    destinataire. Erreur de validation sur le champ ``email`` (``VALIDATION_ERROR``)."""
+
+    def __init__(self) -> None:
+        super().__init__("Renseignez l'e-mail du panier avant de le valider.", field="email")
+
+
 class QuantityLimitExceeded(InvalidRequest):
     """La quantité d'une ligne dépasserait la limite."""
 
@@ -94,6 +102,8 @@ class Cart:
     lines: list[CartLine] = field(default_factory=list)
     order_id: uuid.UUID | None = None
     """Commande créée à la validation. UUID brut : le panier ne dépend pas du module order."""
+    email: str | None = None
+    """Destinataire de la confirmation. En N0, l'e-mail seul ; les adresses arrivent en N2."""
 
     @classmethod
     def new(cls, currency: str, now: datetime) -> Cart:
@@ -126,10 +136,17 @@ class Cart:
         self.lines.append(line)
         return line
 
+    def set_email(self, email: str) -> None:
+        """Enregistre l'e-mail de l'acheteur (format déjà vérifié par l'API)."""
+        self._ensure_active()
+        self.email = email.strip()
+
     def ensure_ready_for_checkout(self) -> None:
         self._ensure_active()
         if not self.lines:
             raise CartEmpty("Le panier est vide : ajoutez un produit avant de valider.")
+        if not self.email:
+            raise CartEmailRequired
 
     def mark_completed(self, order_id: EntityId) -> None:
         self.ensure_ready_for_checkout()

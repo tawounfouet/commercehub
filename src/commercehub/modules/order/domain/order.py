@@ -83,6 +83,8 @@ class Order:
     shipping_total: Money
     total: Money
     placed_at: datetime
+    email: str | None = None
+    """Copie de l'e-mail du panier, destinataire de la confirmation."""
 
     def __post_init__(self) -> None:
         if not NUMBER_PATTERN.fullmatch(self.number):
@@ -108,6 +110,7 @@ class Order:
         currency: str,
         lines: Sequence[tuple[ProductId, str, int, Money]],
         placed_at: datetime,
+        email: str | None = None,
     ) -> Order:
         """Nouvelle commande en attente de paiement, à partir de lignes (produit, titre,
         quantité, prix unitaire). Les totaux sont calculés ici, une seule fois."""
@@ -130,6 +133,7 @@ class Order:
             shipping_total=zero,
             total=subtotal,
             placed_at=placed_at,
+            email=email,
         )
 
     def mark_paid(self) -> Order:

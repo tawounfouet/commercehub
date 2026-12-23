@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from commercehub.entrypoints import problems
 from commercehub.entrypoints.wiring import (
+    EmailFromSettings,
     SqlCartUnitOfWork,
     SqlCheckoutUnitOfWork,
     SqlWebhookUnitOfWork,
@@ -21,6 +22,7 @@ from commercehub.modules.catalog.api.routes import build_router as catalog_route
 from commercehub.modules.catalog.application.products import ProductRepository
 from commercehub.modules.catalog.infrastructure.repository import SqlProductRepository
 from commercehub.modules.catalog.public import CatalogService
+from commercehub.modules.notification.public import EmailSender, NotificationService
 from commercehub.modules.order.api.routes import build_router as order_router
 from commercehub.modules.order.application.checkout import CheckoutUnitOfWork
 from commercehub.modules.payment.api.routes import build_router as payment_router
@@ -35,14 +37,17 @@ class Health(BaseModel):
 
 
 def create_app(
-    engine: EngineSource = get_engine, payment_provider: PaymentProvider | None = None
+    engine: EngineSource = get_engine,
+    payment_provider: PaymentProvider | None = None,
+    email_sender: EmailSender | None = None,
 ) -> FastAPI:
     """Construit l'application.
 
     ``engine`` est le moteur SQLAlchemy, ou la fonction qui le crée : par défaut celle de
     ``shared.db``, appelée seulement à la première requête qui lit la base.
     ``payment_provider`` remplace Stripe, dans les tests ; par défaut, Stripe avec les clés de
-    la configuration, lues au premier paiement.
+    la configuration, lues au premier paiement. ``email_sender`` remplace Resend de la même
+    façon.
     """
     app = FastAPI(title="CommerceHub", version="0.0.1")
     problems.install(app)
@@ -69,8 +74,10 @@ def create_app(
     def checkout_uow() -> CheckoutUnitOfWork:
         return SqlCheckoutUnitOfWork(engine, provider)
 
+    notifications = NotificationService(email_sender or EmailFromSettings())
+
     def webhook_uow() -> WebhookUnitOfWork:
-        return SqlWebhookUnitOfWork(engine)
+        return SqlWebhookUnitOfWork(engine, notifications)
 
     def payment_provider_dependency() -> PaymentProvider:
         return provider

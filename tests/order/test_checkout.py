@@ -2,7 +2,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from commercehub.modules.cart.application.carts import add_line, create_cart
+from commercehub.modules.cart.application.carts import add_line, create_cart, set_email
 from commercehub.modules.cart.domain.cart import CartStatus
 from commercehub.modules.cart.public import CartEmpty, CartId, CartNotActive, CartNotFound
 from commercehub.modules.catalog.public import ProductNotSellable
@@ -24,6 +24,7 @@ def panier_rempli(store: Store, catalogue: FakeCatalog, quantite: int = 2) -> Ca
     produit = next(iter(catalogue.products.values()))
     cart = create_cart(FakeCartUnitOfWork(store))
     add_line(FakeCartUnitOfWork(store), catalogue, cart.id, produit.product_id, quantite)
+    set_email(FakeCartUnitOfWork(store), cart.id, "client@example.com")
     return cart.id
 
 

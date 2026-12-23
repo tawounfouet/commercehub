@@ -7,7 +7,7 @@ les serveurs, des vraies variables d'environnement. Aucun secret n'a de valeur p
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,21 @@ class Settings(BaseSettings):
     stripe_webhook_secret: SecretStr | None = Field(
         default=None, description="Secret de signature des webhooks (whsec_...), donné par Stripe."
     )
+
+    resend_api_key: SecretStr | None = Field(
+        default=None,
+        description="Clé d'API Resend. Absente : les e-mails sont écrits dans le journal.",
+    )
+    email_from: str = Field(
+        default="CommerceHub <onboarding@resend.dev>",
+        description="Expéditeur. onboarding@resend.dev n'envoie qu'à l'adresse du compte Resend.",
+    )
+
+    @field_validator("email_from", mode="before")
+    @classmethod
+    def default_sender_when_empty(cls, value: object) -> object:
+        """``EMAIL_FROM=`` laissé vide dans ``.env`` : l'expéditeur de test de Resend."""
+        return value or "CommerceHub <onboarding@resend.dev>"
 
     @model_validator(mode="after")
     def refuse_live_keys_outside_prod(self) -> Settings:

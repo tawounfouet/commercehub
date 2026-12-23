@@ -14,6 +14,7 @@ from commercehub.entrypoints.api import create_app
 from commercehub.modules.catalog.infrastructure.demo import seed_demo_catalog
 from commercehub.modules.order.infrastructure import tables as order_tables
 from commercehub.modules.payment.infrastructure import tables as payment_tables
+from tests.fakes import FakeMailer
 from tests.integration.stripe_de_test import StripeDeTest, evenement_stripe, signer
 
 RACINE = Path(__file__).resolve().parents[2]
@@ -49,14 +50,20 @@ def stripe_de_test() -> StripeDeTest:
 
 
 @pytest.fixture
-def client(base: Engine, stripe_de_test: StripeDeTest) -> TestClient:
-    return TestClient(create_app(base, payment_provider=stripe_de_test))
+def facteur() -> FakeMailer:
+    return FakeMailer()
+
+
+@pytest.fixture
+def client(base: Engine, stripe_de_test: StripeDeTest, facteur: FakeMailer) -> TestClient:
+    return TestClient(create_app(base, payment_provider=stripe_de_test, email_sender=facteur))
 
 
 def panier_rempli(client: TestClient, quantite: int = 2) -> str:
     panier: str = client.post(PANIERS).json()["id"]
     produit = client.get("/store/v1/products/t-shirt-coton-bio").json()["id"]
     client.post(f"{PANIERS}/{panier}/lines", json={"product_id": produit, "quantity": quantite})
+    client.patch(f"{PANIERS}/{panier}", json={"email": "client@example.com"})
     return panier
 
 
@@ -182,6 +189,35 @@ def test_un_evenement_non_gere_est_accepte_et_ignore(client: TestClient, base: E
 
     assert reponse.json()["outcome"] == "ignored"
     assert ligne(base, 'select status from "order"."order"') == ("pending_payment",)
+
+
+def test_l_email_de_confirmation_part_une_fois_au_paiement(
+    client: TestClient, facteur: FakeMailer
+) -> None:
+    numero = valider(client, panier_rempli(client)).json()["order"]["number"]
+    assert facteur.sent == []
+
+    payload = evenement_stripe("evt_1", "pi_0001", 5980)
+    envoyer(client, payload)
+    envoyer(client, payload)
+
+    (message,) = facteur.sent
+    assert message.to == "client@example.com"
+    assert message.subject == f"Commande {numero} confirmée"
+    assert "T-shirt coton bio x 2" in message.text
+    assert "Total TTC : 59,80\u00a0€" in message.text
+
+
+def test_une_panne_d_envoi_ne_defait_pas_le_paiement(
+    client: TestClient, base: Engine, facteur: FakeMailer
+) -> None:
+    valider(client, panier_rempli(client))
+    facteur.broken = True
+
+    reponse = envoyer(client, evenement_stripe("evt_1", "pi_0001", 5980))
+
+    assert reponse.json()["outcome"] == "processed"
+    assert ligne(base, 'select status from "order"."order"') == ("paid",)
 
 
 @pytest.mark.parametrize(
