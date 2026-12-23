@@ -67,6 +67,34 @@ uv run commercehub serve
 
 Le catalogue de démonstration est alors servi par `GET /store/v1/products` et `GET /store/v1/products/t-shirt-coton-bio`.
 
+### Paiement Stripe en mode test
+
+Il faut un compte Stripe et la [CLI Stripe](https://docs.stripe.com/stripe-cli). Les clés de test (`sk_test_...`) sont dans le tableau de bord, en mode test. L'application refuse de démarrer avec une clé live hors production.
+
+1. Dans `.env`, renseigner `STRIPE_SECRET_KEY` avec la clé `sk_test_...`.
+2. Rediriger les webhooks de Stripe vers l'API locale. La commande affiche le secret de signature `whsec_...`, à mettre dans `STRIPE_WEBHOOK_SECRET`, puis relancer l'API :
+
+   ```bash
+   stripe listen --forward-to localhost:8000/webhooks/stripe
+   ```
+
+3. Créer un panier, y ajouter le t-shirt, puis valider le panier (la clé d'idempotence est obligatoire) :
+
+   ```bash
+   curl -s -X POST localhost:8000/store/v1/carts/<cart_id>/complete -H "Idempotency-Key: $(uuidgen)"
+   ```
+
+   La commande est `pending_payment` et la réponse contient le `client_secret`.
+4. Confirmer le paiement avec une carte de test, sans vitrine (elle arrive avec l'issue #11). Prendre l'identifiant `pi_...` en tête du `client_secret` :
+
+   ```bash
+   stripe payment_intents confirm pi_... --payment-method pm_card_visa
+   ```
+
+5. `stripe listen` relaie `payment_intent.succeeded` : la commande passe à `paid`. Rejouer l'événement (`stripe events resend evt_...`) ne change plus rien.
+
+La commande ne devient `paid` que par ce webhook signé, jamais sur la réponse du navigateur.
+
 Nouvelle migration : `uv run alembic revision -m "verbe et objet"`, puis l'écrire à la main. Une migration ne touche que le schéma d'un module, sans clé étrangère vers un autre schéma.
 
 Vérifications (les mêmes que la CI GitHub Actions, qui tourne sur chaque pull request et sur `main`) :

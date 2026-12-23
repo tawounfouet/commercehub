@@ -33,3 +33,12 @@ order_line = sa.Table(
     sa.Column("quantity", sa.Integer(), nullable=False),
     sa.Column("unit_amount", sa.BigInteger(), nullable=False),
 )
+
+checkout_request = sa.Table(
+    "checkout_request",
+    metadata,
+    sa.Column("idempotency_key", sa.Text(), primary_key=True),
+    sa.Column("cart_id", sa.Uuid(), nullable=False),
+    sa.Column("order_id", sa.Uuid(), nullable=True),
+    sa.Column("created_at", sa.TIMESTAMP(timezone=True), nullable=False),
+)

@@ -2,14 +2,16 @@
 
 import sqlalchemy as sa
 from sqlalchemy import Connection
+from sqlalchemy.dialects.postgresql import insert
 
 from commercehub.modules.cart.public import CartId
 from commercehub.modules.catalog.public import ProductId
+from commercehub.modules.order.application.checkout import CheckoutRequest
 from commercehub.modules.order.domain.ids import OrderId, OrderLineId
 from commercehub.modules.order.domain.order import Order, OrderLine, OrderStatus, format_number
+from commercehub.modules.order.infrastructure.tables import checkout_request, order_number_seq
 from commercehub.modules.order.infrastructure.tables import order as order_table
 from commercehub.modules.order.infrastructure.tables import order_line as line_table
-from commercehub.modules.order.infrastructure.tables import order_number_seq
 from commercehub.shared.money import Money
 
 
@@ -56,14 +58,18 @@ class SqlOrderRepository:
             ],
         )
 
-    def get(self, order_id: OrderId) -> Order | None:
-        row = (
-            self._connection.execute(
-                sa.select(order_table).where(order_table.c.id == order_id.value)
-            )
-            .mappings()
-            .first()
+    def update_status(self, order: Order) -> None:
+        self._connection.execute(
+            order_table.update()
+            .where(order_table.c.id == order.id.value)
+            .values(status=order.status.value)
         )
+
+    def get(self, order_id: OrderId, *, for_update: bool = False) -> Order | None:
+        query = sa.select(order_table).where(order_table.c.id == order_id.value)
+        if for_update:
+            query = query.with_for_update()
+        row = self._connection.execute(query).mappings().first()
         if row is None:
             return None
         currency = row["currency"].strip()
@@ -94,4 +100,36 @@ class SqlOrderRepository:
             shipping_total=Money(row["shipping_total"], currency),
             total=Money(row["total"], currency),
             placed_at=row["placed_at"],
+        )
+
+
+class SqlCheckoutRequests:
+    """Implémente ``CheckoutRequests`` : une ligne par clé d'idempotence."""
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def claim(self, key: str, cart_id: CartId) -> CheckoutRequest | None:
+        inserted = self._connection.execute(
+            insert(checkout_request)
+            .values(idempotency_key=key, cart_id=cart_id.value)
+            .on_conflict_do_nothing(index_elements=["idempotency_key"])
+            .returning(checkout_request.c.idempotency_key)
+        ).first()
+        if inserted is not None:
+            return None
+        row = (
+            self._connection.execute(
+                sa.select(checkout_request).where(checkout_request.c.idempotency_key == key)
+            )
+            .mappings()
+            .one()
+        )
+        return CheckoutRequest(cart_id=row["cart_id"], order_id=row["order_id"])
+
+    def attach(self, key: str, order_id: OrderId) -> None:
+        self._connection.execute(
+            checkout_request.update()
+            .where(checkout_request.c.idempotency_key == key)
+            .values(order_id=order_id.value)
         )
