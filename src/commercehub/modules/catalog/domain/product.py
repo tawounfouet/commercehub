@@ -10,7 +10,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from commercehub.modules.catalog.domain.ids import ProductId
-from commercehub.shared.errors import NotFound
+from commercehub.shared.errors import DomainError, NotFound
 from commercehub.shared.money import Money
 
 SLUG_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -32,6 +32,18 @@ class InvalidProduct(ValueError):
 
 class ProductNotFound(NotFound):
     """Produit inconnu, ou pas publié."""
+
+
+class ProductNotSellable(DomainError):
+    """Produit inconnu ou non publié, demandé par un autre module (ajout au panier).
+
+    Code ``VARIANT_NOT_SELLABLE`` (docs/interfaces.md, section 9) : en N0 le produit est
+    l'unité vendue ; à partir de N1, ce sera la variante, et le code reste le même.
+    """
+
+    code = "VARIANT_NOT_SELLABLE"
+    status = 409
+    title = "Produit non vendable"
 
 
 @dataclass(frozen=True, slots=True)

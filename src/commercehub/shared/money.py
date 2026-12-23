@@ -16,6 +16,7 @@ La décision et sa comparaison avec Saleor et Medusa sont dans l'ADR 0002.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Self
@@ -227,8 +228,8 @@ class Money:
         return self.amount >= other.amount
 
 
-def sum_money(amounts: list[Money], currency: str) -> Money:
-    """Additionne des montants de même devise ; une liste vide donne zéro dans ``currency``."""
+def sum_money(amounts: Iterable[Money], currency: str) -> Money:
+    """Additionne des montants de même devise ; aucun montant donne zéro dans ``currency``."""
     total = Money.zero(currency)
     for amount in amounts:
         total = total + amount

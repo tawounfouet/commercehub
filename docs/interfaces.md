@@ -703,6 +703,7 @@ Chaque module déclare ses exceptions dans son `public.py`. La couche API les tr
 | tax | `TaxCalculationUnavailable` | Stripe Tax injoignable | `TAX_UNAVAILABLE` | 503 |
 | cart | `CartNotFound` | Panier inconnu | `NOT_FOUND` | 404 |
 | cart | `CartNotActive` | Panier déjà validé ou expiré | `CART_NOT_ACTIVE` | 409 |
+| cart | `CartEmpty` | Validation d'un panier sans ligne | `CART_EMPTY` | 409 |
 | order | `OrderNotFound` | Commande inconnue | `NOT_FOUND` | 404 |
 | order | `InvalidTransition` | Changement de statut interdit | `INVALID_TRANSITION` | 409 |
 | payment | `PaymentNotFound` | Paiement inconnu | `NOT_FOUND` | 404 |
@@ -1050,6 +1051,7 @@ Toutes les erreurs REST suivent le format **Problem Details** (RFC 9457), type `
 | `OUT_OF_STOCK` | 409 | Quantité demandée indisponible | `OutOfStock` |
 | `INVALID_TRANSITION` | 409 | Changement de statut interdit par la machine à états | `InvalidTransition` |
 | `CART_NOT_ACTIVE` | 409 | Panier déjà validé ou expiré | `CartNotActive` |
+| `CART_EMPTY` | 409 | Validation d'un panier sans ligne | `CartEmpty` |
 | `PROMOTION_NOT_APPLICABLE` | 409 | Code promo inconnu, expiré ou non cumulable | `PromotionNotApplicable` |
 | `REFUND_EXCEEDS_CAPTURED` | 409 | Remboursement supérieur au montant capturé | `RefundExceedsCaptured` |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Même clé, corps différent | |
